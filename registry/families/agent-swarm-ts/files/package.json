@@ -9,10 +9,10 @@
     "validate": "node validate-swarm.mjs"
   },
   "dependencies": {
-    "@langchain/core": "^0.3.0",
-    "@langchain/langgraph": "^0.2.0",
-    "@langchain/openai": "^0.3.0",
-    "zod": "^3.23.0"
+    "@langchain/core": "^1.5.1",
+    "@langchain/langgraph": "^1.7.5",
+    "@langchain/openai": "1.5.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

@@ -162,10 +162,5 @@
     "@huggingface/transformers": {
       "optional": true
     }
-  },
-  "pnpm": {
-    "overrides": {
-      "cross-spawn": "7.1.2"
-    }
   }
 }

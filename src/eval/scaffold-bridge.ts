@@ -19,15 +19,21 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { fileExists } from '@tangle-network/agent-eval'
-import type {
-  HarnessConfig,
-  JudgeFn,
-  WorkspaceAssertion,
-  WorkspaceSnapshot,
-  SandboxDriver,
-} from '@tangle-network/agent-eval'
+import type { JudgeFn, SandboxDriver } from '@tangle-network/agent-eval'
 
+import type { HarnessConfig } from './harness-config.js'
+import {
+  compilerJudge,
+  linterJudge,
+  runJudgeFleet,
+  securityJudge,
+  testJudge,
+} from './judge-fleet.js'
+import {
+  workspaceFileExists,
+  type WorkspaceAssertion,
+  type WorkspaceSnapshot,
+} from './workspace-assertions.js'
 import type { ComposeSpec, ResolvedComponents } from '../types.js'
 
 // ──────────────────────────────────────────────────────────────────
@@ -150,9 +156,10 @@ export function makeHarnessConfig(components: ResolvedComponents): HarnessConfig
  * file the manifest declares must exist after compose. This is the
  * structural correctness floor — no LLM needed.
  *
- * Uses agent-eval's `fileExists(path)` helper which returns a
- * WorkspaceAssertion whose `.check(snapshot)` resolves against the
- * snapshot's `files` record at eval time.
+ * Uses the local `workspaceFileExists(path)` helper (ported from agent-eval
+ * ≤0.145.3 `fileExists`) which returns a WorkspaceAssertion whose
+ * `.check(snapshot)` resolves against the snapshot's `files`/`blobs`
+ * records at eval time.
  */
 export function manifestComplianceAssertions(components: ResolvedComponents): WorkspaceAssertion[] {
   const assertions: WorkspaceAssertion[] = []
@@ -161,7 +168,7 @@ export function manifestComplianceAssertions(components: ResolvedComponents): Wo
   const addFile = (target: string) => {
     if (seen.has(target)) return
     seen.add(target)
-    assertions.push(fileExists(target))
+    assertions.push(workspaceFileExists(target))
   }
 
   for (const file of components.family.files ?? []) addFile(file.target)
@@ -487,6 +494,14 @@ export async function prepareScaffoldForEval(args: {
 // for their TypeScript contract; consumers (judge wiring in the driver)
 // pull these in via the re-export.
 export type { HarnessConfig, JudgeFn, WorkspaceAssertion, WorkspaceSnapshot, SandboxDriver }
+export { runAssertions, workspaceFileExists } from './workspace-assertions.js'
+export {
+  compilerJudge,
+  linterJudge,
+  runJudgeFleet,
+  securityJudge,
+  testJudge,
+} from './judge-fleet.js'
 
 // ──────────────────────────────────────────────────────────────────
 // Meta judge — calls the LLM via router.tangle.tools + parses verdict
@@ -845,9 +860,6 @@ export async function invokeJudgeFleet(args: {
   components: ResolvedComponents
   harness: HarnessConfig
 }): Promise<FleetVerdict> {
-  const { runJudgeFleet, compilerJudge, testJudge, linterJudge, securityJudge } =
-    await import('@tangle-network/agent-eval')
-
   const language = args.components.family.taxonomy?.language ?? 'unknown'
   const surface = args.components.family.taxonomy?.surface ?? 'unknown'
   const cmds = fleetCommandsForLanguage(language, surface)

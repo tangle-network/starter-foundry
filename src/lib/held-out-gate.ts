@@ -7,13 +7,27 @@
 
 import {
   HeldOutGate as AgentEvalHeldOutGate,
-  isRealnessGated,
   mcnemar,
-  observedSplitScore,
   pairRunRecords,
   pairedRiskDifference,
   type RunRecord,
 } from '@tangle-network/agent-eval'
+
+/** True when authenticity flagged the run as gamed (`outcome.realness.gated`). */
+function isRealnessGated(record: RunRecord): boolean {
+  return record.outcome.realness?.gated === true
+}
+
+/**
+ * RAW score on one split — no cross-split fallback, no anti-Goodhart gate.
+ * Local copy of the helper agent-eval 2.0 stopped exporting publicly.
+ */
+function observedSplitScore(
+  record: RunRecord,
+  split: 'search' | 'holdout',
+): number | undefined {
+  return split === 'search' ? record.outcome.searchScore : record.outcome.holdoutScore
+}
 
 export type HeldOutGateConfig = ConstructorParameters<typeof AgentEvalHeldOutGate>[0]
 

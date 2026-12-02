@@ -9,9 +9,10 @@ minimumReleaseAgeExclude:
   - '@tangle-network/agent-eval@2.0.29'
   - cross-spawn@7.1.2
 overrides:
-  hono: '4.12.34'
+  hono: '4.13.16'
   '@huggingface/transformers>sharp': 0.35.5
-  '@tangle-network/agent-eval>@hono/node-server': 2.0.11
+  '@tangle-network/agent-eval>@hono/node-server': 2.1.6
+  minimatch: 11.0.1
   'knip>smol-toml': 1.9.1
   'knip>unbash': 4.0.3
   'onnxruntime-node>adm-zip': 0.6.1

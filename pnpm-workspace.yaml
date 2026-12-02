@@ -12,7 +12,9 @@ overrides:
   hono: '4.13.16'
   '@huggingface/transformers>sharp': 0.35.5
   '@tangle-network/agent-eval>@hono/node-server': 2.1.6
-  minimatch: 11.0.9
+  # Scope to the 11.x line only: a bare pin breaks eslint-plugin-import-x
+  # (it imports makeRe, which minimatch 11 no longer exports).
+  'minimatch@>=11.0.0 <11.0.9': 11.0.9
   ws: 8.23.1
   'knip>smol-toml': 1.9.1
   'knip>unbash': 4.0.3

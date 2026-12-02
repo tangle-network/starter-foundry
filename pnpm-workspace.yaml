@@ -12,7 +12,8 @@ overrides:
   hono: '4.13.16'
   '@huggingface/transformers>sharp': 0.35.5
   '@tangle-network/agent-eval>@hono/node-server': 2.1.6
-  minimatch: 11.0.1
+  minimatch: 11.0.9
+  ws: 8.23.1
   'knip>smol-toml': 1.9.1
   'knip>unbash': 4.0.3
   'onnxruntime-node>adm-zip': 0.6.1

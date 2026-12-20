@@ -131,9 +131,11 @@ LLM judge you author — it is the no-fake-success contract from
 `docs/DESIGN-INVARIANTS.md` and the muffled-gate measurement-layer rule
 in `.evolve/patterns/muffled-gate.md`.
 
-## Step 4 — Run an explicit experiment
+## Step 4 — Replay the conversations
 
-The recruiter bundle's maintained example is [`.github/workflows/eval-recruiter.yml`](../../.github/workflows/eval-recruiter.yml). It is `workflow_dispatch` only, with no PR/push verification and deliberately no paid cron. The live step requires the `TANGLE_CI_ROUTER_KEY` repository secret and `RECRUITER_EVAL_TARGET_URL` repository variable; absence leaves measurement unmeasured. A measured manual experiment uploads `recruiter-eval-scorecard` from the example workspace. The old push-only scorecard refresh does not run on dispatch; this trigger change grants no new repository-write authority. Code qualification belongs to the [admitted local gate](../../README.md#development).
+The [manual CI workflow](../../.github/workflows/eval-recruiter.yml) runs `node --import tsx scripts/replay-recruiter.mjs`. It checks the real conversation driver, the full message history, the artifact format and refusal handling with synthetic replies. It needs no keys or live URL. The artifact records each scenario under `.synthetic/`. It gives no evidence about the quality of a model and never updates the product scorecard.
+
+Use a real agent only for an authorized recruiting task worth doing. Define the outcome and review the actual artifact with its intended user. Keep hiring decisions with people.
 
 ## Expected output
 
@@ -199,8 +201,7 @@ The 4 steps generalize:
 3. Author bundle-specific judges only if the default rubric doesn't
    capture the contract. Two judges (artifact-shape, refusal-correctness)
    are reusable — copy them.
-4. Add the CI workflow gated on `TANGLE_API_KEY`. Use the recruiter
-   workflow as the template.
+4. Add a credential-free CI replay with a synthetic transport and explicit negative cases. Use the recruiter workflow as the template.
 
 When the second example workspace lands, generalize
 `scripts/sync-example-workspaces.ts` — add an entry to its `EXAMPLES`

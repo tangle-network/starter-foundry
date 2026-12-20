@@ -306,16 +306,14 @@ test('campaign.ts wraps runEvalCampaign with capture integrity by construction',
   )
 })
 
-test('CI workflow runs typecheck + eval and uploads scorecard artifact', () => {
+test('CI runs a synthetic conversation and isolates its evidence', () => {
   const yml = readFileSync(join(FAMILY_DIR, 'files/.github/workflows/eval.yml'), 'utf8')
   assert.match(yml, /pnpm typecheck/, 'eval CI must run pnpm typecheck')
-  assert.match(yml, /pnpm eval/, 'eval CI must invoke pnpm eval')
-  assert.match(yml, /upload-artifact/, 'eval CI must upload the scorecard artifact')
-  assert.match(
-    yml,
-    /\.evolve\/scorecard\.json/,
-    'eval CI must reference the .evolve/scorecard.json artifact path',
-  )
+  assert.match(yml, /pnpm eval:synthetic/)
+  assert.doesNotMatch(yml, /secrets\.|EVAL_TARGET_BASE_URL/)
+  assert.match(yml, /upload-artifact/)
+  assert.match(yml, /\.synthetic\/head\.json/)
+  assert.doesNotMatch(yml, /\.evolve\//)
 })
 
 test('scenarios layer provides eval:scenarios and applies to harness families', () => {

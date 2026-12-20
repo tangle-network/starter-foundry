@@ -1,8 +1,4 @@
-name: Eval regression gate
-
-# Runs on every PR. Generates a baseline scorecard from origin/main and a
-# head scorecard from the PR branch, then gates on a statistical comparison
-# (bootstrap CI + Welch's t + Cohen's d + Benjamini–Hochberg FDR).
+name: Synthetic conversation regression
 
 on:
   pull_request:
@@ -34,52 +30,20 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
-      - name: build baseline (origin/main)
-        env:
-          EVAL_TARGET_BASE_URL: ${{ vars.EVAL_TARGET_BASE_URL }}
-          TANGLE_API_KEY: ${{ secrets.TANGLE_API_KEY }}
+      - name: Exercise the main conversation driver with the same replies
         run: |
-          set -e
-          mkdir -p /tmp/baseline
-          git worktree add /tmp/baseline-tree origin/main
-          cp -R /tmp/baseline-tree /tmp/baseline-clone
-          cd /tmp/baseline-clone
-          pnpm install --frozen-lockfile
-          pnpm eval || true
-          cp .evolve/scorecard.json $GITHUB_WORKSPACE/baseline-scorecard.json
+          mkdir -p .synthetic
+          git show origin/main:src/eval/conversation.ts > .synthetic/baseline.ts
+          pnpm eval:synthetic --baseline
 
-      - name: run head
-        env:
-          EVAL_TARGET_BASE_URL: ${{ vars.EVAL_TARGET_BASE_URL }}
-          TANGLE_API_KEY: ${{ secrets.TANGLE_API_KEY }}
-        run: pnpm eval
-
-      - name: regression gate
-        id: gate
+      - name: Exercise the candidate driver and check the comparison
         run: |
-          set +e
-          pnpm eval:gate baseline-scorecard.json .evolve/scorecard.json \
-            --report .evolve/regression-report.json
-          echo "exit=$?" >> $GITHUB_OUTPUT
+          pnpm eval:synthetic
+          pnpm eval:gate .synthetic/baseline.json .synthetic/head.json --report .synthetic/diff.json
 
-      - name: upload reports
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: regression-gate-${{ github.sha }}
-          path: |
-            baseline-scorecard.json
-            .evolve/scorecard.json
-            .evolve/regression-report.json
-          retention-days: 30
-
-      - name: enforce verdict
-        run: |
-          if [ "${{ steps.gate.outputs.exit }}" = "1" ]; then
-            echo "REVERT — statistically significant regression detected."
-            exit 1
-          elif [ "${{ steps.gate.outputs.exit }}" = "2" ]; then
-            echo "HOLD — non-significant regressions or unstable flows present."
-            echo "Failing the build is opt-in: set vars.STRICT_REGRESSION_GATE=1 to enforce."
-            if [ "${{ vars.STRICT_REGRESSION_GATE }}" = "1" ]; then exit 1; fi
-          fi
+          name: synthetic-protocol-regression
+          path: .synthetic/*.json
+          if-no-files-found: error

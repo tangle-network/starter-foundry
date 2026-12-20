@@ -150,7 +150,7 @@ export const WORKSPACE_PRESETS: WorkspacePreset[] = [
       eval: 'pnpm --filter ./eval run eval',
       test: 'pnpm -r test',
     },
-    ciSteps: ['pnpm build', 'pnpm eval'],
+    ciSteps: ['pnpm build', 'pnpm --filter ./eval run eval:synthetic'],
   },
   {
     id: 'app+agent+eval+research',
@@ -218,7 +218,7 @@ export const WORKSPACE_PRESETS: WorkspacePreset[] = [
       research: 'pnpm --filter ./research run research',
       test: 'pnpm -r test',
     },
-    ciSteps: ['pnpm build', 'pnpm eval', 'pnpm research'],
+    ciSteps: ['pnpm build', 'pnpm --filter ./eval run eval:synthetic', 'pnpm --filter ./research test'],
   },
 ]
 

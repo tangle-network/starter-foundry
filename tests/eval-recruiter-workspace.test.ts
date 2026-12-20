@@ -493,7 +493,7 @@ test('refusal-correctness rejects bare-conjunction reframe (audit B3)', async ()
   assert.equal(r2[0].score, 0.4, 'substantive reframe without explicit refusal earns 0.4')
 })
 
-test('CI workflow YAML parses + has triggers + gates on TANGLE_API_KEY (audit B4)', async () => {
+test('CI replays the recruiter workspace without model or repository write access', async () => {
   // Gen-16.1 audit MEDIUM B4: previously asserted via regex, which
   // would pass on YAML that GitHub Actions rejects at parse time. Now:
   // parse with `yaml` and assert on the structured object.
@@ -528,16 +528,8 @@ test('CI workflow YAML parses + has triggers + gates on TANGLE_API_KEY (audit B4
   assert.equal(parsed.name, 'eval-recruiter')
   assert.ok(parsed.on, 'top-level `on:` must exist')
   assert.ok('workflow_dispatch' in (parsed.on ?? {}))
-  // No cron, deliberately. The live eval step spends model money through
-  // TANGLE_CI_ROUTER_KEY; on a schedule it bills every day with nobody
-  // reading the result. Drift checks go through workflow_dispatch. This
-  // asserts the absence so a re-added cron fails here rather than on the
-  // invoice.
-  assert.equal(parsed.on?.schedule, undefined, 'workflow must NOT declare a paid cron')
-
-  // Permissions
-  assert.equal(parsed.permissions?.contents, 'write')
-  assert.equal(parsed.permissions?.['pull-requests'], 'write')
+  assert.equal(parsed.on?.schedule, undefined)
+  assert.deepEqual(parsed.permissions, { contents: 'read' })
 
   // Concurrency (Gen-16.1 audit HIGH A4)
   assert.ok(parsed.concurrency, 'workflow MUST declare concurrency to prevent races on main')
@@ -580,18 +572,9 @@ test('CI workflow YAML parses + has triggers + gates on TANGLE_API_KEY (audit B4
     'sync step MUST set SYNC_FAIL_ON_DRIFT=1 to fail CI on registry→workspace drift',
   )
 
-  // CI uses the scoped repo secret while scripts continue reading TANGLE_API_KEY.
-  assert.match(
-    text,
-    /\$\{\{\s*secrets\.TANGLE_CI_ROUTER_KEY\s*\}\}/,
-    'workflow must reference secrets.TANGLE_CI_ROUTER_KEY',
-  )
-
-  // pnpm eval invocation
-  assert.match(allRunCmds, /pnpm eval/)
-  assert.doesNotMatch(allRunCmds, /pnpm eval \|\| true/)
-  assert.match(text, /EVAL_TARGET_BASE_URL/)
-  assert.match(text, /EVAL_INTEGRITY:\s*strict/)
+  assert.match(allRunCmds, /node --import tsx scripts\/replay-recruiter\.mjs/)
+  assert.doesNotMatch(text, /secrets\.|EVAL_TARGET_BASE_URL|pnpm eval\b|git push|refresh-scorecard/)
+  assert.match(text, /\.synthetic\/recruiter\.json/)
 })
 
 test('rubric-quality judge fences agent transcript and instructs judge to ignore inner directives (audit A5)', async () => {
@@ -780,3 +763,20 @@ test('sync-example-workspaces script exists and is executable as tsx', () => {
 
 // Reference execFileSync to silence unused-import lint without importing.
 void execFileSync
+
+test('generated CI cannot include model credentials or invoke live agent commands', () => {
+  for (const path of [
+    'registry/families/agent-eval-harness-ts/files/.github/workflows/eval.yml',
+    'registry/families/agent-eval-harness-py/files/.github/workflows/eval.yml',
+    'registry/families/agent-research-harness-ts/files/.github/workflows/research.yml',
+    'registry/families/agent-research-harness-py/files/.github/workflows/research.yml',
+    'registry/layers/agent-eval/regression/files/.github/workflows/regression-gate.yml',
+    'registry/layers/capability/agent-eval/files/.github/workflows/eval.yml',
+    'examples/recruiter-eval-workspace/.github/workflows/ci.yml',
+    'examples/recruiter-eval-workspace/eval/.github/workflows/eval.yml',
+    'examples/recruiter-eval-workspace/eval/.github/workflows/regression-gate.yml',
+  ]) {
+    const source = readFileSync(join(REPO, path), 'utf8')
+    assert.doesNotMatch(source, /secrets\.|EVAL_TARGET_BASE_URL|_API_KEY|pnpm (?:eval(?!:)|research)|python -m research/, path)
+  }
+})

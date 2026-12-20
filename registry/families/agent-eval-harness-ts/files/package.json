@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "eval": "tsx src/eval/cli.ts run",
+    "eval:synthetic": "node --import tsx src/eval/synthetic.mjs",
     "eval:compare": "tsx src/eval/cli.ts compare",
     "eval:gate": "tsx src/eval/regression/cli.ts",
     "typecheck": "tsc --noEmit",

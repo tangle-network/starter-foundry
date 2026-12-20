@@ -572,7 +572,7 @@ test('CI replays the recruiter workspace without model or repository write acces
     'sync step MUST set SYNC_FAIL_ON_DRIFT=1 to fail CI on registry→workspace drift',
   )
 
-  assert.match(allRunCmds, /node --import tsx scripts\/replay-recruiter\.mjs/)
+  assert.match(allRunCmds, /node --import tsx scripts\/replay-recruiter\.ts/)
   assert.doesNotMatch(text, /secrets\.|EVAL_TARGET_BASE_URL|pnpm eval\b|git push|refresh-scorecard/)
   assert.match(text, /\.synthetic\/recruiter\.json/)
 })

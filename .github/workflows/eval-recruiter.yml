@@ -31,10 +31,13 @@ jobs:
         env:
           SYNC_FAIL_ON_DRIFT: '1'
         run: pnpm exec tsx scripts/sync-example-workspaces.ts
+      - name: Check the replay against the installed conversation and judgment types
+        run: pnpm exec tsc --noEmit --strict --skipLibCheck --module NodeNext --target es2022 --allowImportingTsExtensions scripts/replay-recruiter.ts
       - name: Replay all recruiter conversations and check the deterministic judges
-        run: node --import tsx scripts/replay-recruiter.mjs
+        run: node --import tsx scripts/replay-recruiter.ts
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-recruiter-conversations
+          include-hidden-files: true
           path: .synthetic/recruiter.json
           if-no-files-found: error

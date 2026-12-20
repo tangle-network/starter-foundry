@@ -12,7 +12,7 @@ import {
   TraceEmitter,
   assertRunCaptured,
   type ChatClient,
-  type JudgeScore,
+  type DimensionJudgeScore as JudgeScore,
   type TraceStore,
 } from '@tangle-network/agent-eval'
 import type { RawProviderSink } from '@tangle-network/agent-eval/traces'

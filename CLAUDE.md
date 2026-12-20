@@ -31,4 +31,4 @@ When editing a methodology pointer, verify its file exists in the delivered bund
 
 ## Automated agent checks
 
-Give CI and generated workflows synthetic responses. Keep model credentials, subscriptions, remote task launches and live judges out of automation, including manual dispatch and schedules. Run `node --import tsx scripts/replay-recruiter.mjs` for the example. Evidence under `.synthetic/` measures protocol behavior only. Keep it separate from product quality scores. When using real AI, choose a difficult task someone actually needs and inspect the result independently.
+Give CI and generated workflows synthetic responses. Keep model credentials, subscriptions, remote task launches and live judges out of automation, including manual dispatch and schedules. Run `node --import tsx scripts/replay-recruiter.ts` for the example. Evidence under `.synthetic/` measures protocol behavior only. Keep it separate from product quality scores. When using real AI, choose a difficult task someone actually needs and inspect the result independently.

@@ -38,5 +38,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-conversation
+          include-hidden-files: true
           path: .synthetic/head.json
           if-no-files-found: error

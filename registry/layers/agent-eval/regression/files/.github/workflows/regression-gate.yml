@@ -45,5 +45,9 @@ jobs:
         if: always()
         with:
           name: synthetic-protocol-regression
-          path: .synthetic/*.json
+          include-hidden-files: true
+          path: |
+            .synthetic/baseline.json
+            .synthetic/head.json
+            .synthetic/diff.json
           if-no-files-found: error

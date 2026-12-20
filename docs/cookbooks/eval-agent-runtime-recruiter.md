@@ -133,7 +133,7 @@ in `.evolve/patterns/muffled-gate.md`.
 
 ## Step 4 — Replay the conversations
 
-The [manual CI workflow](../../.github/workflows/eval-recruiter.yml) runs `node --import tsx scripts/replay-recruiter.mjs`. It checks the real conversation driver, the full message history, the artifact format and refusal handling with synthetic replies. It needs no keys or live URL. The artifact records each scenario under `.synthetic/`. It gives no evidence about the quality of a model and never updates the product scorecard.
+The [manual CI workflow](../../.github/workflows/eval-recruiter.yml) runs `node --import tsx scripts/replay-recruiter.ts`. It checks the real conversation driver, the full message history, the artifact format and refusal handling with synthetic replies. It needs no keys or live URL. The artifact records each scenario under `.synthetic/`. It gives no evidence about the quality of a model and never updates the product scorecard.
 
 Use a real agent only for an authorized recruiting task worth doing. Define the outcome and review the actual artifact with its intended user. Keep hiring decisions with people.
 

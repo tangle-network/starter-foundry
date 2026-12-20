@@ -1,4 +1,7 @@
-name: Synthetic conversation regression
+name: Synthetic regression checks
+
+permissions:
+  contents: read
 
 on:
   pull_request:
@@ -17,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
         with:
@@ -30,16 +34,21 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
-      - name: Exercise the main conversation driver with the same replies
+      - name: Replay main and candidate with identical observations
         run: |
           mkdir -p .synthetic
-          git show origin/main:src/eval/conversation.ts > .synthetic/baseline.ts
-          pnpm eval:synthetic --baseline
+          git show origin/main:src/eval/scorecard.ts > .synthetic/main-scorecard.ts
+          node --import tsx src/eval/regression/replay.ts
 
-      - name: Exercise the candidate driver and check the comparison
+      # Only the conversation family has a chat driver. The research family
+      # uses the same scorecard layer without a conversation endpoint.
+      - name: Check both conversation drivers when present
         run: |
-          pnpm eval:synthetic
-          pnpm eval:gate .synthetic/baseline.json .synthetic/head.json --report .synthetic/diff.json
+          if test -f src/eval/conversation.ts || git cat-file -e origin/main:src/eval/conversation.ts 2>/dev/null; then
+            git show origin/main:src/eval/conversation.ts > .synthetic/baseline.ts
+            pnpm eval:synthetic --baseline
+            pnpm eval:synthetic --compare
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,6 +56,8 @@ jobs:
           name: synthetic-protocol-regression
           include-hidden-files: true
           path: |
+            .synthetic/expected.json
+            .synthetic/candidate.json
             .synthetic/baseline.json
             .synthetic/head.json
             .synthetic/diff.json

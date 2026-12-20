@@ -1,5 +1,8 @@
 name: Synthetic conversation
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -17,6 +20,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
         with:

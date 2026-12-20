@@ -40,7 +40,7 @@ The harness is a thin shell over `@tangle-network/agent-eval`
   `judges/example.judge.ts`), or use `createIntentMatchJudge` from
   agent-eval. Calibrate against a golden set with `calibrateJudge`
   before relying on the score.
-- **Runner** lives in `src/eval/runner.ts` (smoke-test path) and
+- **Runner** lives in `src/eval/runner.ts` (operator path) and
   `src/eval/campaign.ts` (campaign path).
   - `runHarness` (smoke) loads scenarios, runs each via
     `runTestGradedScenario`, persists traces to `FileSystemTraceStore`,
@@ -76,22 +76,19 @@ pnpm install
 pnpm eval                 # run all scenarios, write .evolve/scorecard.json
 pnpm eval -- --target http://127.0.0.1:8787  # custom target
 pnpm eval:compare baseline.json head.json    # diff two scorecards
-pnpm eval:gate baseline.json head.json       # CI gate (exit 0/1/2)
+pnpm eval:gate baseline.json head.json       # saved results (exit 0/1/2)
 ```
 
-CI runs the gate on every PR — see `.github/workflows/eval.yml`. The
-workflow uploads `scorecard.json` as an artifact and fails the build
-on REVERT.
+Run `pnpm eval:synthetic` to exercise mechanics. CI uses scripted replies
+and keeps synthetic results out of product scorecards. Never give CI model
+credentials, a subscription or a live target.
 
 ## Adding scenarios
 
-1. Drop a file in `scenarios/your-id.scenario.ts` exporting a default
-   `Scenario`.
-2. Run `pnpm eval` locally — verify the scorecard moves in the right
-   direction.
-3. Open a PR. The CI gate compares head against `origin/main`'s
-   scorecard with statistical rigor (95% bootstrap CI, Benjamini–
-   Hochberg correction across dimensions).
+1. Add `scenarios/your-id.scenario.ts` with a default scenario.
+2. Check its behavior with a deterministic fixture and no network access.
+3. For real work, give the agent a hard task you need solved. Judge its saved
+   result independently. Compare it with a baseline only when you have one.
 
 ## Adding judges
 

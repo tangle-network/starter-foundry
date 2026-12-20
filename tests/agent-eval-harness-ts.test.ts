@@ -391,13 +391,15 @@ test('regression layer requires eval:scenarios and ships gate + CLI + workflow',
   // CLI must declare the three exit codes the README documents.
   const cli = readFileSync(join(LAYERS_DIR, 'regression/files/src/eval/regression/cli.ts'), 'utf8')
   assert.match(cli, /GATE_EXIT/, 'CLI must use the GATE_EXIT map for exit codes')
-  // CI workflow must drive the gate against origin/main.
+  // CI compares synthetic observations without running an agent.
   const yml = readFileSync(
     join(LAYERS_DIR, 'regression/files/.github/workflows/regression-gate.yml'),
     'utf8',
   )
   assert.match(yml, /origin\/main/, 'regression CI must compare against origin/main')
-  assert.match(yml, /pnpm eval:gate/, 'regression CI must invoke pnpm eval:gate')
+  assert.match(yml, /node --import tsx src\/eval\/regression\/replay\.ts/)
+  assert.match(yml, /pnpm eval:synthetic --compare/)
+  assert.doesNotMatch(yml, /pnpm eval:gate|secrets\./)
   assert.ok(
     mf.files.some((file) => file.target === 'src/eval/scorecard.ts'),
     'the regression layer must provide nullable scorecard support to both families',

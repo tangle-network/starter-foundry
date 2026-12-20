@@ -1,6 +1,6 @@
 // Exercise just the conversation protocol. Never import scenario commands or start an agent.
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const baseline = process.argv.includes('--baseline')
 const { executeConversation, decodeConversationOutput, encodeConversationOutput } =
@@ -35,12 +35,16 @@ assert.deepEqual(decodeConversationOutput(encodeConversationOutput(turns)), turn
 await assert.rejects(executeConversation({ ...options, fetch: async () => new Response('', { status: 429 }) }), /429/)
 await assert.rejects(executeConversation({ ...options, fetch: async () => new Response('') }), /no content/)
 
-const flows = ['history', 'text', 'trace', 'refusal', 'empty'].map(name => ({
-  name, value: 1, target: 1, status: 'pass', productValueClaim: 'Fixture protocol only', direction: 'higher-better',
-}))
-const result = { product: 'synthetic-conversation', timestamp: new Date().toISOString(),
-  aggregate: 1, coverage: '5/5', flows, synthetic: true, modelQuality: null }
+const result = {
+  synthetic: true, modelQuality: null, requests,
+  transcript: turns.map(({ turnIndex, userMessage, agentResponse }) => ({ turnIndex, userMessage, agentResponse })),
+  refusals: ['429', 'no content'],
+}
 await mkdir('.synthetic', { recursive: true })
 const path = baseline ? '.synthetic/baseline.json' : '.synthetic/head.json'
 await writeFile(path, JSON.stringify(result, null, 2) + '\n')
+if (process.argv.includes('--compare')) {
+  const before = JSON.parse(await readFile('.synthetic/baseline.json', 'utf8'))
+  assert.deepEqual(result, before, 'Conversation history changed since main')
+}
 console.log('Synthetic conversation assertions passed', path)

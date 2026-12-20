@@ -15,7 +15,7 @@ pnpm install
 pnpm eval                                       # run all scenarios
 pnpm eval -- --target http://127.0.0.1:8787     # custom target URL
 pnpm eval:compare scorecard-a.json scorecard-b.json
-pnpm eval:gate baseline.json head.json          # CI regression gate
+pnpm eval:gate baseline.json head.json          # compare saved evidence
 ```
 
 Outputs land in `.evolve/scorecard.json` (latest) and
@@ -23,7 +23,7 @@ Outputs land in `.evolve/scorecard.json` (latest) and
 
 ## Layout
 
-- `src/eval/runner.ts` — smoke-test entrypoint (`pnpm eval`). Loads
+- `src/eval/runner.ts` — operator entrypoint (`pnpm eval`). Loads
   scenarios, executes every declared turn with full conversation
   history, persists traces to `FileSystemTraceStore`, and aggregates
   a scorecard. Operational errors remain unmeasured and fail the CLI.
@@ -66,7 +66,7 @@ skill's "Capture integrity" section by default:
    `EVAL_INTEGRITY=off` disables the wiring.
 4. **`onRunComplete` hooks** — supported on the campaign path; pass
    `traceAnalystOnRunComplete(...)` via `onRunComplete` in
-   `runCampaign` opts. The smoke-test path uses
+   `runCampaign` opts. The single-run path uses
    `runTestGradedScenario` which constructs its own emitter — wire
    the analyst out-of-band or migrate to `runCampaign` when a hook is
    load-bearing.
@@ -130,9 +130,11 @@ This bundle is composed with three base layers from
 
 ## CI
 
-`.github/workflows/eval.yml` runs the harness on every PR, uploads
-the scorecard as an artifact, and fails the build on a REVERT
-verdict from `pnpm eval:gate` against `origin/main`'s scorecard.
+`pnpm eval:synthetic` drives the conversation in memory, including a streamed
+reply, history, an empty response and a refusal. The regression workflow compares
+main and the candidate with the same synthetic inputs and saves its own evidence.
+Keep credentials out of both workflows. Use saved results from real work when
+you need to judge agent quality.
 
 ## Extending
 

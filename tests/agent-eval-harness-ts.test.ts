@@ -37,7 +37,7 @@ const LAYERS_DIR = join(REPO, 'registry/layers/agent-eval')
 const REGISTRY_LAYERS_DIR = join(REPO, 'registry/layers')
 const AGENT_EVAL_PACKAGE = '@tangle-network/agent-eval'
 // Move this only when every generated install root moves to the same release.
-const AGENT_EVAL_VERSION = '0.135.1'
+const AGENT_EVAL_VERSION = '2.0.29'
 
 interface FamilyManifest {
   id: string
@@ -155,10 +155,18 @@ test('agent.json points systemPromptFile at AGENTS.md', () => {
   )
 })
 
+test('the independently installed recruiter example matches its own frozen lock', () => {
+  const dir = join(REPO, 'examples/recruiter-eval-workspace')
+  const manifest = JSON.parse(readFileSync(join(dir, 'eval/package.json'), 'utf8')) as PackageJson
+  const lock = parseYaml(readFileSync(join(dir, 'pnpm-lock.yaml'), 'utf8'))
+  const pin = manifest.dependencies?.[AGENT_EVAL_PACKAGE]
+  assert.equal(pin, '0.135.1')
+  assert.equal(lock.importers.eval.dependencies[AGENT_EVAL_PACKAGE].version.split('(')[0], pin)
+})
+
 test('all generated agent-eval dependency pins match the current cohort', () => {
   const packageFiles = [
     join(REPO, 'package.json'),
-    join(REPO, 'examples/recruiter-eval-workspace/eval/package.json'),
     join(FAMILY_DIR, 'files/package.json'),
     join(RESEARCH_FAMILY_DIR, 'files/package.json'),
   ]
@@ -383,13 +391,15 @@ test('regression layer requires eval:scenarios and ships gate + CLI + workflow',
   // CLI must declare the three exit codes the README documents.
   const cli = readFileSync(join(LAYERS_DIR, 'regression/files/src/eval/regression/cli.ts'), 'utf8')
   assert.match(cli, /GATE_EXIT/, 'CLI must use the GATE_EXIT map for exit codes')
-  // CI workflow must drive the gate against origin/main.
+  // CI compares synthetic observations without running an agent.
   const yml = readFileSync(
     join(LAYERS_DIR, 'regression/files/.github/workflows/regression-gate.yml'),
     'utf8',
   )
   assert.match(yml, /origin\/main/, 'regression CI must compare against origin/main')
-  assert.match(yml, /pnpm eval:gate/, 'regression CI must invoke pnpm eval:gate')
+  assert.match(yml, /node --import tsx src\/eval\/regression\/replay\.ts/)
+  assert.match(yml, /pnpm eval:synthetic --compare/)
+  assert.doesNotMatch(yml, /pnpm eval:gate|secrets\./)
   assert.ok(
     mf.files.some((file) => file.target === 'src/eval/scorecard.ts'),
     'the regression layer must provide nullable scorecard support to both families',

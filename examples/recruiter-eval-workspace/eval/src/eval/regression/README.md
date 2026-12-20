@@ -62,17 +62,14 @@ all run with full rigor.
 
 ## CI integration
 
-`.github/workflows/regression-gate.yml` (shipped by this layer) runs on
-every PR:
+The PR workflow feeds the same synthetic observations to the scorecard code on
+`origin/main` and the candidate. It checks the saved round trip, both metric
+directions, an unmeasured value and the comparison result. If the project has
+a conversation driver, the workflow also compares the two drivers on streamed
+replies, history and failures. The files under `.synthetic/` contain only
+protocol evidence. They cannot support a claim about agent quality.
 
-1. Checks out `origin/main` to a temp dir, runs `pnpm eval` there to
-   produce a baseline scorecard.
-2. Runs `pnpm eval` on the PR head.
-3. Calls `pnpm eval:gate baseline.json head.json --report report.json`.
-4. Uploads `report.json` as an artifact.
-5. Fails the build on REVERT (exit 1). HOLD (exit 2) is reported but
-   does not fail by default — flip `continue-on-error: false` to gate
-   strictly.
+Use `pnpm eval:gate` separately on scorecards from authorized work.
 
 ## Tunable thresholds
 
@@ -89,5 +86,4 @@ Why BH instead of Bonferroni? Bonferroni is too conservative for a
 flow-level gate — with 20 flows and α=0.05 it requires p < 0.0025 per
 flow, which suppresses real regressions. BH controls FDR (expected
 false-positive *rate*), trading some false-negative protection for
-power. For PROMOTE/HOLD/REVERT decisions on a CI gate, this is the
-right tradeoff.
+power. Use these decisions only when the observations support them.

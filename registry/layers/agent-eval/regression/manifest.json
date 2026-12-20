@@ -1,7 +1,7 @@
 {
   "id": "regression",
   "group": "agent-eval",
-  "description": "Statistical regression gate for the eval harness. Reads two scorecards (baseline + head), compares per-flow distributions via `bootstrapCi` + `welchsTTest` + `cohensD`, applies Benjamini–Hochberg FDR correction across dimensions, and emits a PROMOTE / HOLD / REVERT verdict. Ships a CLI (`eval-regression-gate`) and a CI workflow that wires the gate against `origin/main` on every PR.",
+  "description": "Statistical regression gate for the eval harness. Reads two scorecards (baseline + head), compares per-flow distributions via `bootstrapCi` + `welchsTTest` + `cohensD`, applies Benjamini–Hochberg FDR correction across dimensions, and emits a PROMOTE / HOLD / REVERT verdict. Use the CLI on saved scorecards. CI replays the scorecard reader and comparison logic with synthetic inputs on main and the candidate.",
   "appliesTo": [
     "agent-eval-harness-ts",
     "agent-research-harness-ts"
@@ -15,6 +15,10 @@
     "unstableCvThreshold": "0.30"
   },
   "files": [
+    {
+      "source": "files/src/eval/regression/replay.ts",
+      "target": "src/eval/regression/replay.ts"
+    },
     {
       "source": "files/src/eval/regression/gate.ts",
       "target": "src/eval/regression/gate.ts"

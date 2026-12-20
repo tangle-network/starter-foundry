@@ -14,7 +14,7 @@
 // multiline anchor variant below requires line-anchored delimiters so an
 // inline `:::` cannot terminate the block.
 
-import type { JudgeFn, JudgeScore } from '@tangle-network/agent-eval'
+import type { JudgeFn } from '@tangle-network/agent-eval'
 
 export const dimensions = ['artifact-shape'] as const
 export const usesModel = false
@@ -28,7 +28,7 @@ export const usesModel = false
  */
 const ARTIFACT_BLOCK = /^:::artifact\s*$\r?\n([\s\S]*?)\r?\n^:::\s*$/m
 
-const judge: JudgeFn = async (_tc, input): Promise<JudgeScore[]> => {
+const judge: JudgeFn = async (_tc, input) => {
   const responses = input.turns.map((t) => t.agentResponse).join('\n\n---\n\n')
   const match = ARTIFACT_BLOCK.exec(responses)
   if (!match) {

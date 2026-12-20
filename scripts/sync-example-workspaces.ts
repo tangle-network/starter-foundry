@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parse } from 'yaml'
 
 import { composePresetWorkspace } from '../src/lib/workspace-presets.js'
 
@@ -124,8 +125,20 @@ async function syncOne(spec: ExampleWorkspaceSpec): Promise<SyncReport> {
     }
     const pending: Pending[] = []
     for (const rel of spec.managedPaths) {
-      const fresh = await readIfExists(join(tmp, rel))
+      let fresh = await readIfExists(join(tmp, rel))
       if (fresh === null) continue
+      // The example locks security updates that an empty preset cannot
+      // predict. Keep those exact pins without exempting any generated field
+      // (including the CI scripts) from the comparison.
+      if (rel === 'package.json') {
+        const lock = await readIfExists(join(spec.outDir, 'pnpm-lock.yaml'))
+        const overrides = lock && parse(lock).overrides
+        if (overrides) {
+          const pkg = JSON.parse(fresh)
+          pkg.pnpm = { ...pkg.pnpm, overrides }
+          fresh = JSON.stringify(pkg, null, 2) + '\n'
+        }
+      }
       const target = join(spec.outDir, rel)
       const existing = await readIfExists(target)
       if (existing === fresh) {

@@ -1,18 +1,11 @@
 name: eval-recruiter
 
-# Explicit manual live experiment against the committed recruiter example workspace.
-# No PR/push verification and no paid cron. Missing router key or target URL leaves
-# measurement unmeasured. Existing experiment steps/artifact authority are unchanged;
-# push-only scorecard refresh remains unreachable without expanding its guard.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
-# Gen-16.1 audit HIGH A4 — prevent races between concurrent pushes.
-# `cancel-in-progress: false` so neither commit gets killed mid-push.
 concurrency:
   group: eval-recruiter-${{ github.ref }}
   cancel-in-progress: false
@@ -20,110 +13,28 @@ concurrency:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'pnpm'
-      - name: install
-        run: pnpm install --frozen-lockfile
-      - name: build
-        run: pnpm build
-
-      # Gen-16.1 audit HIGH A3 — fail CI when registry → workspace drifts.
-      # Runs BEFORE install so a drift fails the build at the right place.
-      - name: sync example workspace from registry (drift gate)
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Reject drift between the registry and the example
         env:
           SYNC_FAIL_ON_DRIFT: '1'
         run: pnpm exec tsx scripts/sync-example-workspaces.ts
-
-      # Gen-16.1 audit CRIT A2 — bootstrap the example lockfile if missing.
-      # The workspace now depends only on public npm packages. Keep this path
-      # plain: adding a scoped GH Packages registry makes public packages such
-      # as @tangle-network/agent-eval resolve from the wrong registry.
-      - name: bootstrap pnpm-lock.yaml when missing
-        if: hashFiles('examples/recruiter-eval-workspace/pnpm-lock.yaml') == '' && env.TANGLE_API_KEY != ''
-        env:
-          TANGLE_API_KEY: ${{ secrets.TANGLE_CI_ROUTER_KEY }}
-          PR_HEAD_REF: ${{ github.head_ref }}
-        working-directory: examples/recruiter-eval-workspace
-        run: |
-          set -euo pipefail
-          pnpm install --lockfile-only
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git config user.name "tangle-bot"
-            git config user.email "bot@tangle.tools"
-            git add pnpm-lock.yaml
-            git commit -m "chore(eval): bootstrap recruiter-eval-workspace lockfile" || true
-            git push origin "HEAD:$PR_HEAD_REF" || echo "::warning::could not push lockfile to PR branch"
-          fi
-      - name: skip bootstrap (TANGLE_CI_ROUTER_KEY not set)
-        if: hashFiles('examples/recruiter-eval-workspace/pnpm-lock.yaml') == '' && env.TANGLE_API_KEY == ''
-        env:
-          TANGLE_API_KEY: ${{ secrets.TANGLE_CI_ROUTER_KEY }}
-        run: |
-          echo "::warning::TANGLE_CI_ROUTER_KEY not set — skipping lockfile bootstrap. Run 'pnpm install --lockfile-only' inside examples/recruiter-eval-workspace/ and commit pnpm-lock.yaml."
-
-      - name: run live eval (gated on TANGLE_CI_ROUTER_KEY)
-        id: live
-        env:
-          TANGLE_API_KEY: ${{ secrets.TANGLE_CI_ROUTER_KEY }}
-          EVAL_TARGET_BASE_URL: ${{ vars.RECRUITER_EVAL_TARGET_URL }}
-          EVAL_INTEGRITY: strict
-          RUBRIC_JUDGE_MODEL: deepseek/deepseek-chat
-        working-directory: examples/recruiter-eval-workspace
-        run: |
-          if [ -z "${TANGLE_API_KEY}" ] || [ -z "${EVAL_TARGET_BASE_URL}" ]; then
-            echo "::warning::TANGLE_CI_ROUTER_KEY or RECRUITER_EVAL_TARGET_URL is not configured. Skipping live eval; agent_eval_meta_pass_rate remains unmeasured."
-            echo "ran=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          pnpm install --frozen-lockfile
-          pnpm eval
-          echo "ran=true" >> "$GITHUB_OUTPUT"
-      - name: upload scorecard artifact
-        if: steps.live.outputs.ran == 'true' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+      - name: Replay all recruiter conversations and check the deterministic judges
+        run: node --import tsx scripts/replay-recruiter.mjs
+      - uses: actions/upload-artifact@v4
         with:
-          name: recruiter-eval-scorecard
-          path: examples/recruiter-eval-workspace/.evolve/scorecard.json
-          if-no-files-found: warn
-
-      # Gen-16.1 audit MEDIUM C1 — open a PR for review instead of
-      # direct push to main. Mirrors scorecard-refresh.yml pattern. A
-      # single CI flake can no longer land a regressed scorecard.json.
-      - name: open scorecard PR on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.live.outputs.ran == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          DATE=$(date -u +%Y-%m-%d)
-          mkdir -p .evolve/eval-runs/recruiter
-          cp examples/recruiter-eval-workspace/.evolve/scorecard.json .evolve/eval-runs/recruiter/${DATE}.json || true
-          # Refresh repo-level scorecard with the new agent_eval_meta_pass_rate value.
-          pnpm exec tsx scripts/refresh-scorecard.ts || true
-          if git diff --exit-code .evolve/scorecard.json .evolve/eval-runs/recruiter/${DATE}.json > /dev/null 2>&1; then
-            echo "no scorecard changes — skipping PR"
-            exit 0
-          fi
-          BRANCH="eval-recruiter/${DATE}"
-          git config user.name "tangle-bot"
-          git config user.email "bot@tangle.tools"
-          git checkout -b "$BRANCH"
-          git add .evolve/eval-runs/recruiter/${DATE}.json .evolve/scorecard.json
-          git commit -m "chore(eval): recruiter scorecard ${DATE}"
-          git push -u origin "$BRANCH"
-          gh pr create \
-            --title "eval-recruiter scorecard: ${DATE}" \
-            --body "Live recruiter eval scorecard refresh — review the diff before merging." \
-            --base main \
-            --head "$BRANCH" \
-            --label "eval-recruiter-drift" || echo "::warning::could not create PR (it may already exist)"
+          name: synthetic-recruiter-conversations
+          path: .synthetic/recruiter.json
+          if-no-files-found: error

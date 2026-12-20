@@ -28,3 +28,7 @@ Registry families, layers, examples, and test fixtures contain instructions deli
 Treat those files as product content: preserve their role, output format, consent, privacy, and escalation contracts.
 For composition changes, inspect `src/lib/compose.ts` and `src/lib/agent-bundle.ts`.
 When editing a methodology pointer, verify its file exists in the delivered bundle and run the affected bundle tests.
+
+## Automated agent checks
+
+Give CI and generated workflows synthetic responses. Keep model credentials, subscriptions, remote task launches and live judges out of automation, including manual dispatch and schedules. Run `node --import tsx scripts/replay-recruiter.mjs` for the example. Evidence under `.synthetic/` measures protocol behavior only. Keep it separate from product quality scores. When using real AI, choose a difficult task someone actually needs and inspect the result independently.

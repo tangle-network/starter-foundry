@@ -26,6 +26,7 @@
 //   node tests/eval/run-eval.mjs --threshold 0.8
 
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -42,9 +43,16 @@ const arg = (flag, fallback) => {
   const i = argv.indexOf(flag)
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback
 }
+const SYNTHETIC = argv.includes('--synthetic')
+if ((process.env.CI || process.env.GITHUB_ACTIONS) && !SYNTHETIC) {
+  throw new Error('CI requires --synthetic. It cannot start or connect to an agent.')
+}
+if (SYNTHETIC && (argv.includes('--base') || argv.includes('--no-spawn'))) {
+  throw new Error('Synthetic checks own the target')
+}
 const NO_SPAWN = argv.includes('--no-spawn')
 const PORT = Number(process.env.EVAL_PORT ?? '3100')
-const BASE = arg('--base', `http://127.0.0.1:${PORT}`)
+const LIVE_BASE = arg('--base', `http://127.0.0.1:${PORT}`)
 const THRESHOLD = Number(arg('--threshold', process.env.EVAL_THRESHOLD ?? '0.7'))
 const START_CMD = process.env.EVAL_START_CMD ?? 'pnpm start'
 
@@ -120,11 +128,40 @@ async function runAgentSubprocess() {
   return { child, getStderr: () => stderr }
 }
 
+// Local protocol peer, independent of the scaffold's app and its credentials.
+async function syntheticService() {
+  const server = createServer(async (req, res) => {
+    res.setHeader('content-type', 'application/json')
+    if (req.method === 'GET' && req.url === '/health') return res.end('{"status":"ok"}')
+    if (req.method !== 'POST' || req.url !== '/run') {
+      res.statusCode = 404
+      return res.end('{"error":"unsupported synthetic route"}')
+    }
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    let task
+    try { task = JSON.parse(Buffer.concat(chunks).toString()).task } catch { task = null }
+    if (typeof task !== 'string' || !task.trim()) {
+      res.statusCode = 422
+      return res.end('{"error":"missing task"}')
+    }
+    res.write('{"messages":[],"draft":')
+    res.end(JSON.stringify('Synthetic draft for ' + task) + '}')
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  return server
+}
+
 async function main() {
   const { scenarios } = await loadScenarios()
   let agentProc = null
+  const fixture = SYNTHETIC ? await syntheticService() : null
+  const BASE = fixture ? 'http://127.0.0.1:' + fixture.address().port : LIVE_BASE
   try {
-    if (!NO_SPAWN) {
+    if (!fixture && !NO_SPAWN) {
       agentProc = await runAgentSubprocess()
       const ready = await waitForReady(BASE)
       if (!ready) {
@@ -174,6 +211,7 @@ async function main() {
     const scorecard = {
       timestamp: new Date().toISOString(),
       baseUrl: BASE,
+      synthetic: SYNTHETIC,
       aggregate,
       passCount: results.filter((r) => r.passed).length,
       totalCount: results.length,
@@ -182,7 +220,7 @@ async function main() {
       tracedRuns: (await store.listRuns?.()) ?? results.map((r) => r.runId),
     }
 
-    const outDir = resolve(ROOT, '.evolve/eval')
+    const outDir = resolve(ROOT, SYNTHETIC ? '.synthetic/http' : '.evolve/eval')
     if (!existsSync(outDir)) await mkdir(outDir, { recursive: true })
     await writeFile(resolve(outDir, 'latest.json'), JSON.stringify(scorecard, null, 2))
     await writeFile(
@@ -192,6 +230,7 @@ async function main() {
     console.log(`\naggregate=${aggregate.toFixed(3)} pass=${scorecard.passCount}/${scorecard.totalCount} threshold=${THRESHOLD}`)
     process.exitCode = aggregate < THRESHOLD ? 1 : 0
   } finally {
+    fixture?.close()
     if (agentProc?.child && !agentProc.child.killed) {
       try { agentProc.child.kill('SIGTERM') } catch {}
     }

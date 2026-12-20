@@ -106,7 +106,8 @@ test('app+agent+eval+research preset adds research slot + research script + rese
   assert.ok(preset.slots.some((s) => s.id === 'research'))
   assert.ok(preset.topLevelScripts.research)
   assert.ok(preset.envWiring.some((w) => w.to === 'research' && w.toVar === 'RESEARCH_TARGET_URL'))
-  assert.ok(preset.ciSteps.includes('pnpm research'))
+  assert.ok(preset.ciSteps.includes('pnpm --filter ./research test'))
+  assert.ok(!preset.ciSteps.includes('pnpm research'))
 })
 
 // ── 2. Choice resolution ─────────────────────────────────────────────────
@@ -336,7 +337,9 @@ test('compose --preset app+agent+eval+research produces 4-bundle workspace', asy
     assert.match(researchEnv, /RESEARCH_EVAL_INPUT_DIR=/)
 
     const ci = await fs.readFile(path.join(outDir, '.github', 'workflows', 'ci.yml'), 'utf8')
-    assert.match(ci, /run: pnpm research/)
+    assert.match(ci, /run: pnpm --filter \.\/research test/)
+    assert.match(ci, /run: pnpm --filter \.\/eval run eval:synthetic/)
+    assert.doesNotMatch(ci, /run: pnpm (eval|research)\b|secrets\./)
   } finally {
     await removeDir(outDir)
   }

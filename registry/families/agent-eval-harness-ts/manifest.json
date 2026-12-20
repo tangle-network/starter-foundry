@@ -55,6 +55,7 @@
     { "source": "files/agent.json", "target": "agent.json" },
     { "source": "files/AGENTS.md", "target": "AGENTS.md" },
     { "source": "files/README.md", "target": "README.md" },
+    { "source": "files/src/eval/synthetic.mjs", "target": "src/eval/synthetic.mjs" },
     { "source": "files/src/eval/conversation.ts", "target": "src/eval/conversation.ts" },
     {
       "source": "files/src/eval/conversation-cli.ts",

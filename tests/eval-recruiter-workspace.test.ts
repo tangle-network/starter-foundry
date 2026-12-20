@@ -187,10 +187,10 @@ test('eval runner passes a router client to judges when TANGLE_API_KEY is presen
     writeFileSync(
       join(tmp, 'scenarios/client.scenario.js'),
       `export default {
-  id: 'router-client/live',
+  id: 'router-client/offline',
   persona: 'test',
   label: 'Router client smoke',
-  thesis: 'The runner must pass a TCloud client to live judges.',
+  thesis: 'The runner must expose a chat interface without sending a message.',
   dimensions: ['client'],
   turns: [{ user: 'hello', expectedBehaviors: ['respond'] }],
   artifactChecks: [],
@@ -234,7 +234,7 @@ console.log('REPORT_JSON ' + JSON.stringify({
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       TANGLE_API_KEY: 'sk-tan-test',
-      LLM_ROUTER_URL: 'https://router.tangle.tools',
+      LLM_ROUTER_URL: 'http://127.0.0.1:9/v1',
     }
     delete env.EVAL_LLM_API_KEY
     const r = spawnSync(process.execPath, ['--import', 'tsx', join(tmp, 'run-client.mjs')], {

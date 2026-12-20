@@ -1,24 +1,7 @@
 #!/usr/bin/env node
-// Eval runner built on @tangle-network/agent-eval primitives.
-//
-// Lifecycle:
-//   1. Spawn the agent via `pnpm start` (or --no-spawn to use one already up).
-//   2. Wait for /health.
-//   3. For each scenarios.json entry, build a TestGradedScenario whose
-//      HarnessConfig.testCommand is a curl-based shell assertion that exits 0
-//      on a pass and non-zero on a fail.
-//   4. Delegate each scenario to `runTestGradedScenario` from
-//      @tangle-network/agent-eval — it spawns the testCommand via
-//      SubprocessSandboxDriver, emits a Run through TraceEmitter, and stores
-//      it in the InMemoryTraceStore for later aggregation.
-//   5. After all scenarios, read runs out of the store, write a scorecard
-//      to .evolve/eval/latest.json + a timestamped copy, and exit with a
-//      non-zero code when the weighted aggregate falls below --threshold.
-//
-// Every primitive used here comes from the published package; if you want
-// richer grading (LLM judge, BenchmarkRunner, ConvergenceTracker, etc.)
-// import more of its surface — this file is intentionally a thin shell
-// around the library.
+// Exercise the HTTP contract and save one agent-eval trace per scenario.
+// CI supplies local streamed responses and stores protocol evidence separately.
+// Outside CI an operator can choose an existing service or start the scaffold.
 //
 // Usage:
 //   node tests/eval/run-eval.mjs
@@ -33,8 +16,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   InMemoryTraceStore,
-  SubprocessSandboxDriver,
-  runTestGradedScenario,
+  TraceEmitter,
 } from '@tangle-network/agent-eval'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -44,7 +26,7 @@ const arg = (flag, fallback) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback
 }
 const SYNTHETIC = argv.includes('--synthetic')
-if ((process.env.CI || process.env.GITHUB_ACTIONS) && !SYNTHETIC) {
+if ((process.env.CI || process.env.GITHUB_ACTIONS || process.env.GITHUB_RUN_ID) && !SYNTHETIC) {
   throw new Error('CI requires --synthetic. It cannot start or connect to an agent.')
 }
 if (SYNTHETIC && (argv.includes('--base') || argv.includes('--no-spawn'))) {
@@ -73,50 +55,36 @@ async function waitForReady(baseUrl, timeoutMs = 30_000) {
   return false
 }
 
-function shQuote(s) {
-  return `'${String(s).replace(/'/g, `'\\''`)}'`
-}
-
-// Translate a scenarios.json entry into a shell command that exits 0 on
-// assertion-pass and non-zero on fail. Keeping the assertion shape small and
-// inspectable so users can edit scenarios.json without touching this file.
-function buildTestCommand(scenario, baseUrl) {
-  const path = scenario.path ?? '/'
-  const url = `${baseUrl}${path}`
-  const checks = []
+// Use the same HTTP parser for both paths. Never pass a scenario to a shell
+// or follow a redirect out of the selected service.
+async function checkHttp(scenario, base) {
+  const url = new URL(scenario.path ?? '/', base)
+  if (url.origin !== new URL(base).origin) throw new Error('Scenario changed target origin')
+  const post = scenario.kind === 'http-post'
+  if (!post && scenario.kind !== 'http-get') throw new Error('Unsupported scenario kind')
+  const response = await fetch(url, {
+    method: post ? 'POST' : 'GET',
+    ...(post ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(scenario.body ?? {}) } : {}),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(scenario.timeoutMs ?? 15_000),
+  })
+  const text = await response.text()
   const expect = scenario.assert ?? {}
-  const curlBase = scenario.kind === 'http-post'
-    ? `curl -sS -o /tmp/eval-body -w '%{http_code}' -X POST -H 'content-type: application/json' --data ${shQuote(JSON.stringify(scenario.body ?? {}))} ${shQuote(url)}`
-    : `curl -sS -o /tmp/eval-body -w '%{http_code}' ${shQuote(url)}`
-  checks.push(`status=$(${curlBase})`)
-  if (expect.status !== undefined) {
-    checks.push(`test "$status" = "${expect.status}" || { echo "status $status != ${expect.status}"; exit 1; }`)
-  }
-  if (Array.isArray(expect.statusIn)) {
-    const pattern = expect.statusIn.map((s) => `"$status" = "${s}"`).join(' -o ')
-    checks.push(`test ${pattern} || { echo "status $status not in ${expect.statusIn.join(',')}"; exit 1; }`)
-  }
-  if (expect.requireJson) {
-    checks.push(`jq -e . /tmp/eval-body > /dev/null || { echo "response not JSON"; exit 1; }`)
-  }
-  if (expect.jsonShape) {
-    for (const [key, types] of Object.entries(expect.jsonShape)) {
-      const typesArr = Array.isArray(types) ? types : [types]
-      const typeChecks = typesArr.map((t) => {
-        if (t === 'null') return `(. == null)`
-        if (t === 'undefined') return `(has(${shQuote(key)}) | not)`
-        if (t === 'array') return `(type == "array")`
-        return `(type == ${shQuote(t)})`
-      }).join(' or ')
-      checks.push(
-        `jq -e ${shQuote(`.${key} | ${typeChecks}`)} /tmp/eval-body > /dev/null || { echo "field ${key} did not match ${typesArr.join('|')}"; exit 1; }`,
-      )
+  if (expect.status !== undefined && response.status !== expect.status)
+    throw new Error(`Expected ${expect.status}, got ${response.status}`)
+  if (expect.statusIn && !expect.statusIn.includes(response.status))
+    throw new Error(`Unexpected status ${response.status}`)
+  if (expect.minResponseChars !== undefined && text.length < expect.minResponseChars)
+    throw new Error('Response too short')
+  if (expect.requireJson || expect.jsonShape) {
+    let value
+    try { value = JSON.parse(text) } catch { throw new Error('Expected JSON') }
+    for (const [key, types] of Object.entries(expect.jsonShape ?? {})) {
+      const field = value && Object.hasOwn(value, key) ? value[key] : undefined
+      const actual = Array.isArray(field) ? 'array' : field === null ? 'null' : typeof field
+      if (![types].flat().includes(actual)) throw new Error(`Unexpected ${key} type ${actual}`)
     }
   }
-  if (expect.minResponseChars !== undefined) {
-    checks.push(`test $(wc -c < /tmp/eval-body) -ge ${expect.minResponseChars} || { echo "response too short"; exit 1; }`)
-  }
-  return checks.join(' && ') + ' && echo "ok"'
 }
 
 async function runAgentSubprocess() {
@@ -157,6 +125,10 @@ async function syntheticService() {
 
 async function main() {
   const { scenarios } = await loadScenarios()
+  if (!scenarios.length || scenarios.some(s => !Number.isFinite(s.weight ?? 1) || (s.weight ?? 1) <= 0))
+    throw new Error('Expected scenarios with positive weights')
+  if (!Number.isFinite(THRESHOLD) || THRESHOLD < 0 || THRESHOLD > 1)
+    throw new Error('Threshold must be between 0 and 1')
   let agentProc = null
   const fixture = SYNTHETIC ? await syntheticService() : null
   const BASE = fixture ? 'http://127.0.0.1:' + fixture.address().port : LIVE_BASE
@@ -172,37 +144,28 @@ async function main() {
     }
 
     const store = new InMemoryTraceStore()
-    const driver = new SubprocessSandboxDriver({ cwd: ROOT })
     const results = []
     for (const s of scenarios) {
-      const testCommand = buildTestCommand(s, BASE)
-      const scenario = {
-        id: s.id,
-        description: s.description,
-        harness: {
-          testCommand,
-          cwd: ROOT,
-          timeoutMs: s.timeoutMs ?? 15_000,
-        },
-        tags: { weight: String(s.weight ?? 1) },
+      const trace = new TraceEmitter(store)
+      await trace.startRun({ scenarioId: s.id, tags: { weight: String(s.weight ?? 1), synthetic: String(SYNTHETIC) } })
+      let failureClass = 'success'
+      let stderr = ''
+      try {
+        await checkHttp(s, BASE)
+      } catch (error) {
+        failureClass = error.name === 'TimeoutError' ? 'timeout' : 'format_drift'
+        stderr = error.message
       }
-      const res = await runTestGradedScenario(scenario, store, { driver })
+      const passed = failureClass === 'success'
+      const score = Number(passed)
+      await trace.endRun({ pass: passed, score, failureClass })
+      const run = await store.getRun(trace.runId)
+      if (run?.outcome?.pass !== passed) throw new Error('Scenario outcome was not saved')
       results.push({
-        id: s.id,
-        description: s.description ?? null,
-        passed: res.pass,
-        score: res.score,
-        failureClass: res.failureClass,
-        weight: s.weight ?? 1,
-        exitCode: res.harness.test?.exitCode ?? null,
-        stderr: (res.harness.test?.stderr ?? '').slice(-400),
-        runId: res.runId,
+        id: s.id, description: s.description ?? null, passed, score, failureClass,
+        weight: s.weight ?? 1, exitCode: passed ? 0 : 1, stderr, runId: trace.runId,
       })
-      const mark = res.pass ? '✓' : '✗'
-      const reason = res.pass
-        ? 'ok'
-        : (res.harness.test?.stdout?.trim() || res.harness.test?.stderr?.trim() || res.failureClass || 'fail')
-      console.log(`  ${mark} ${s.id} — ${reason}`)
+      console.log(`  ${passed ? '✓' : '✗'} ${s.id} — ${passed ? 'ok' : stderr}`)
     }
 
     const totalWeight = results.reduce((a, r) => a + r.weight, 0) || 1
@@ -217,7 +180,7 @@ async function main() {
       totalCount: results.length,
       threshold: THRESHOLD,
       results,
-      tracedRuns: (await store.listRuns?.()) ?? results.map((r) => r.runId),
+      tracedRuns: await store.listRuns(),
     }
 
     const outDir = resolve(ROOT, SYNTHETIC ? '.synthetic/http' : '.evolve/eval')

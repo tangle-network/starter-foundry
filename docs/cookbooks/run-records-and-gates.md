@@ -124,7 +124,7 @@ listing source. Profiles opt in per-role:
 {
   "extends": "default",
   "role": "judge-rubric",
-  "logicalModel": "stable-sonnet-4-6",
+  "logicalModel": "stable-sonnet-5-6",
   "bridge": {
     "harness": "claude-code",
     "model": "sonnet",
@@ -135,7 +135,7 @@ listing source. Profiles opt in per-role:
 
 When the profile has a `bridge` block, the loader passes `BridgeOptions`
 through to TCloud SDK chat calls. The snapshot lock is unchanged — the
-profile still pins `stable-sonnet-4-6` to its dated router snapshot for
+profile still pins `stable-sonnet-5-6` to its dated router snapshot for
 audit; the bridge flag just tells the router to route the call through
 the local harness instead of billing-metered inference.
 

@@ -27,7 +27,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 DEFAULT_BASE_URL = "https://router.tangle.tools/v1"
-DEFAULT_MODEL = "anthropic/claude-sonnet-4.5"
+DEFAULT_MODEL = "google/gemini-4-hydrogen"
 DEFAULT_TIMEOUT_SEC = 60.0
 
 

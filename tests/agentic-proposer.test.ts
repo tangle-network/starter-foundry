@@ -396,12 +396,12 @@ describe('buildAgentProfile', () => {
     }
   })
 
-  test('falls back to claude-sonnet-4-6 when EVOLVE_MODEL is unset', () => {
+  test('falls back to claude-sonnet-5-6 when EVOLVE_MODEL is unset', () => {
     const prev = process.env.EVOLVE_MODEL
     delete process.env.EVOLVE_MODEL
     try {
       const profile = lib.buildAgentProfile({ name: 'unit', systemPrompt: 'x' })
-      assert.equal(profile.model.default, 'claude-sonnet-4-6')
+      assert.equal(profile.model.default, 'claude-sonnet-5-6')
     } finally {
       if (prev !== undefined) process.env.EVOLVE_MODEL = prev
     }

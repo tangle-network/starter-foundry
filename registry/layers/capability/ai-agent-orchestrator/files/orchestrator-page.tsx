@@ -45,7 +45,7 @@ export default function OrchestratorPage() {
   const [task, setTask] = React.useState('')
   const [runStatus, setRunStatus] = React.useState<RunStatus>('running')
   const [selectedAgent, setSelectedAgent] = React.useState<string | null>(null)
-  const [model, setModel] = React.useState('gpt-4o')
+  const [model, setModel] = React.useState('gpt-6.2-sol')
   const [maxIterations, setMaxIterations] = React.useState('10')
   const [showConfig, setShowConfig] = React.useState(false)
 
@@ -74,7 +74,7 @@ export default function OrchestratorPage() {
             <Select value={model} onValueChange={setModel}>
               <SelectTrigger className="h-7 w-32 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="gpt-4o">GPT-4o</SelectItem>
+                <SelectItem value="gpt-6.2-sol">GPT-6.2 Sol</SelectItem>
                 <SelectItem value="claude-sonnet">Claude Sonnet</SelectItem>
                 <SelectItem value="claude-opus">Claude Opus</SelectItem>
               </SelectContent>

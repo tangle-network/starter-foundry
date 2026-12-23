@@ -18,7 +18,7 @@ import { DEFAULT_RUN_SCORE_WEIGHTS } from '@tangle-network/agent-eval'
 
 const exampleVariantA: VariantOutputs = {
   variantId: 'prompt-v1',
-  family: 'claude-opus-4',
+  family: 'claude-opus-5-6',
   scenarios: [
     {
       scenarioId: 'tool-use-basic',
@@ -43,7 +43,7 @@ const exampleVariantA: VariantOutputs = {
 
 const exampleVariantB: VariantOutputs = {
   variantId: 'prompt-v2',
-  family: 'gpt-4o',
+  family: 'gpt-6.2-sol',
   scenarios: [
     {
       scenarioId: 'tool-use-basic',
@@ -83,7 +83,7 @@ export const runExample = async (): Promise<void> => {
     variantA: exampleVariantA,
     variantB: exampleVariantB,
     judge: replayJudge,
-    judgeFamily: 'claude-opus-4',
+    judgeFamily: 'claude-opus-5-6',
     optimizerConfig: { weights: DEFAULT_RUN_SCORE_WEIGHTS },
   })
   if (Math.abs(report.bias.position.avgDelta) > 0.1) {

@@ -7,7 +7,7 @@
  * Each variant dir is expected to contain `outputs.json`:
  *   {
  *     "variantId": "v1",
- *     "family": "claude-opus-4",
+ *     "family": "claude-opus-5-6",
  *     "scenarios": [{ "scenarioId": "s1", "output": "...", "bundle": {...},
  *                     "score": {...RunScore}, "metadata": {...} }]
  *   }

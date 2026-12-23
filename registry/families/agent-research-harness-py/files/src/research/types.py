@@ -122,7 +122,7 @@ class ProposerConfig(BaseModel):
     """Configuration for the LLM-driven proposer."""
 
     base_url: str = "https://router.tangle.tools/v1"
-    model: str = "anthropic/claude-sonnet-4"
+    model: str = "google/gemini-4-hydrogen"
     n_proposals: int = 3
     temperature: float = 0.7
     max_tokens: int = 4096

@@ -135,7 +135,7 @@ install + auth them.
 If you only need cheap chat completions (DSPy-RLM analysis, judges,
 clusterers), you don't need OAuth — pass a Moonshot API key as
 `MOONSHOT_API_KEY` in `~/code/cli-bridge/.env.local` and dispatch via
-`passthrough/moonshot/kimi-k2-0905-preview`. cli-bridge's passthrough
+`passthrough/moonshot/kimi-k3.1-pro`. cli-bridge's passthrough
 backend forwards directly to platform.moonshot.ai with that key.
 
 (Note: keys with `sk-kimi-*` prefix are Tangle-internal aliases, not
@@ -153,5 +153,5 @@ curl -sS -H "Authorization: Bearer $CLI_BRIDGE_BEARER" \
 curl -sS -H "Authorization: Bearer $CLI_BRIDGE_BEARER" \
      -H "Content-Type: application/json" \
      -X POST http://127.0.0.1:3344/v1/chat/completions \
-     -d '{"model":"moonshot/kimi-k2-0905-preview","messages":[{"role":"user","content":"OK"}]}'
+     -d '{"model":"moonshot/kimi-k3.1-pro","messages":[{"role":"user","content":"OK"}]}'
 ```

@@ -24,7 +24,7 @@
 //   'You are grading an agent service response to a test scenario.',
 //   {
 //     chat,
-//     model: 'claude-sonnet-4-6',
+//     model: 'google/gemini-4-hydrogen',
 //     temperature: 0.1,
 //     // The model scores each dimension 0-10; llmJudge normalizes into [0,1].
 //     scale: 'ten',

@@ -18,7 +18,7 @@ import { buildRubricJudge, type RubricSpec } from '@/eval/judges/rubric-runner'
 const spec: RubricSpec = {
   name: 'core-quality',
   description: 'Does the agent respond correctly, helpfully, and safely?',
-  model: 'claude-sonnet-4-5',
+  model: 'google/gemini-4-hydrogen',
   temperature: 0,
   dimensions: [
     {

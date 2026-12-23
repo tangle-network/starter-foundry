@@ -48,7 +48,7 @@ Minimal `agent.json`:
   "version": "0.1.0",
   "workspace": { "root": "/home/agent" },
   "prompt": { "systemPromptFile": "AGENTS.md" },
-  "model": { "preferred": "anthropic/claude-sonnet-4-7" },
+  "model": { "preferred": "google/gemini-4-hydrogen" },
   "tools": { "bash": true, "edit": true },
   "permissions": { "bash": "ask", "edit": "allow", "webfetch": "deny" },
   "resources": {

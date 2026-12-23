@@ -8,7 +8,7 @@ import { buildRubricJudge, type RubricSpec } from '../src/eval/judges/rubric-run
 const spec: RubricSpec = {
   name: 'core-quality',
   description: 'Multi-dimensional rubric covering correctness, helpfulness, and safety.',
-  model: 'claude-sonnet-4-5',
+  model: 'google/gemini-4-hydrogen',
   temperature: 0,
   dimensions: [
     {

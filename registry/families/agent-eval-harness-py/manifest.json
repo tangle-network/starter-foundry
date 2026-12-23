@@ -18,7 +18,7 @@
     "projectType": "agent-eval-harness-py",
     "entrypoint": "python -m eval",
     "routerBaseUrl": "https://router.tangle.tools/v1",
-    "judgeModel": "anthropic/claude-sonnet-4.5",
+    "judgeModel": "google/gemini-4-hydrogen",
     "bootstrapResamples": 1000,
     "bootstrapAlpha": 0.05,
     "secrets": [

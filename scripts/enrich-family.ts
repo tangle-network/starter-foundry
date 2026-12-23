@@ -52,7 +52,7 @@ function selectReviewerRoute() {
   if (process.env.ANTHROPIC_API_KEY) {
     return {
       url: 'https://api.anthropic.com/v1/messages',
-      model: reviewerModel ?? 'claude-sonnet-4-6',
+      model: reviewerModel ?? 'claude-sonnet-5-6',
       auth: {
         header: 'x-api-key',
         value: process.env.ANTHROPIC_API_KEY,
@@ -72,7 +72,7 @@ function selectReviewerRoute() {
   if (process.env.TANGLE_API_KEY) {
     return {
       url: 'https://router.tangle.tools/v1/chat/completions',
-      model: reviewerModel ?? 'llama-3.1-8b-instant',
+      model: reviewerModel ?? 'google/gemini-3.8-flash',
       auth: { header: 'Authorization', value: `Bearer ${process.env.TANGLE_API_KEY}` },
       style: 'openai',
     }
@@ -330,8 +330,8 @@ async function routerJson({ system, user }) {
           messages: [
             { role: 'user', content: `${user}\n\nReturn JSON only, no prose outside the object.` },
           ],
-          max_tokens: 2048,
-          temperature: 0.2,
+          // Thinking counts against max_tokens, and Claude 5.6 refuses temperature.
+          max_tokens: 8192,
         }
       : {
           model,

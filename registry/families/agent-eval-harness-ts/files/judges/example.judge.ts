@@ -32,7 +32,7 @@ const judge: JudgeFn = async (tc, input): Promise<JudgeScore[]> => {
     chat: tc,
     dimensions: DIMENSIONS,
     scale: 'unit',
-    model: 'claude-sonnet-4-5',
+    model: 'google/gemini-4-hydrogen',
     temperature: 0,
     renderUser: ({ artifact }) => artifact,
   })

@@ -16,7 +16,7 @@ this cookbook against `agent-runtime-recruiter-ts`.
 | `TANGLE_API_KEY` env var            | the live LLM judge (`rubric-quality`)                                                          |
 | Repo secret `TANGLE_API_KEY`        | unlocks the CI eval workflow                                                                   |
 | `TANGLE_ROUTER_BASE_URL` (optional) | override `https://router.tangle.tools` — set when proxying through your own gateway            |
-| `RUBRIC_JUDGE_MODEL` (optional)     | override `claude-sonnet-4-6` — the model the rubric judge calls (must be available at the URL) |
+| `RUBRIC_JUDGE_MODEL` (optional)     | override `google/gemini-4-hydrogen` — the model the rubric judge calls (must be available at the URL) |
 
 If `TANGLE_API_KEY` is absent, the LLM judge returns a structured
 `unmeasured` shape (`score: NaN`, `status: 'unmeasured'`, plus a
@@ -117,7 +117,7 @@ eval/judges/
 
 Programmatic judges are pure functions over `JudgeInput.turns[*].agentResponse`.
 LLM-as-judge calls go through `router.tangle.tools` (OpenAI-compatible at
-`/v1/chat/completions`). Use `claude-sonnet-4-6`. Always JSON-mode + a
+`/v1/chat/completions`). Use `google/gemini-4-hydrogen`. Always JSON-mode + a
 regex fallback so a malformed judge response degrades gracefully.
 
 The `rubric-quality.judge.ts` returns the canonical unmeasured score

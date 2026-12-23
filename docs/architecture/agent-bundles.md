@@ -113,8 +113,8 @@ A single-agent bundle ships one `agent.json` whose contents are an [`AgentProfil
     ]
   },
   "model": {
-    "default": "anthropic/claude-sonnet-4-20250514",
-    "small": "anthropic/claude-haiku-4-20250514"
+    "default": "google/gemini-4-hydrogen",
+    "small": "google/gemini-3.8-flash"
   },
   "tools": {
     "bash": true,

@@ -71,7 +71,7 @@ export interface PairwiseInput {
 
 export interface VariantOutputs {
   variantId: string
-  /** Family / model id (e.g. 'gpt-4o', 'claude-opus-4'). Used for selfPreference. */
+  /** Family / model id (e.g. 'gpt-6.2-sol', 'claude-opus-5-6'). Used for selfPreference. */
   family?: string
   scenarios: ScenarioOutput[]
 }

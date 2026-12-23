@@ -149,7 +149,7 @@
     "gotchas": [
       "LangGraph's Annotation reducers fire on EVERY state update. Accidentally returning {messages: state.messages} duplicates history. Return only the FIELDS you're changing.",
       "The `END` marker terminates the graph. The supervisor must set `nextAgent: \"END\"` when work is done \u2014 otherwise the graph loops forever.",
-      "ChatOpenAI needs `configuration.baseURL` set to router.tangle.tools \u2014 without it calls go to api.openai.com and fail/cost unexpectedly.",
+      "ChatOpenAI needs `configuration.baseURL` set to https://router.tangle.tools/v1 \u2014 without it calls go to api.openai.com and fail/cost unexpectedly.",
       "Shared state = tight coupling. If a new agent needs a field that no other agent reads, DON'T put it in SwarmState \u2014 use private module-scope instead."
     ],
     "architectureNotes": [

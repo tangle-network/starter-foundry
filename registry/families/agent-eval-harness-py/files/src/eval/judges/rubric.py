@@ -225,7 +225,7 @@ class RubricJudge:
                 {"role": "user", "content": self._build_user_message(ji)},
             ],
             "temperature": 0.0,
-            "max_tokens": 512,
+            "max_tokens": 4096,
         }
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -266,7 +266,7 @@ class RubricJudge:
                 {"role": "user", "content": self._build_user_message(ji)},
             ],
             "temperature": 0.0,
-            "max_tokens": 512,
+            "max_tokens": 4096,
         }
         headers = {
             "Authorization": f"Bearer {api_key}",

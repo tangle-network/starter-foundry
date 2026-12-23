@@ -34,6 +34,7 @@ const judge: JudgeFn = async (tc, input): Promise<JudgeScore[]> => {
     scale: 'unit',
     model: 'google/gemini-4-hydrogen',
     temperature: 0,
+    maxTokens: 4096,
     renderUser: ({ artifact }) => artifact,
   })
   const transcript = input.turns

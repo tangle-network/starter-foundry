@@ -114,6 +114,8 @@ export function buildRubricJudge(spec: RubricSpec): JudgeFn {
       scale: 'unit',
       ...(spec.model ? { model: spec.model } : {}),
       temperature: spec.temperature ?? 0,
+      // Hidden thinking counts against this limit.
+      maxTokens: 4096,
       renderUser: ({ artifact }) => artifact,
     })
     const verdict = await judge.score({

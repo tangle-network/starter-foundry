@@ -13,22 +13,24 @@ interface LLMOptions {
 }
 
 const ROUTER_URL = 'https://router.tangle.tools/v1'
-const ROUTER_DEFAULT_MODEL = 'anthropic/claude-haiku-4-5'
+const ROUTER_DEFAULT_MODEL = 'google/gemini-3.8-flash'
 
+// Anthropic and OpenAI stay on models that accept temperature: ax sends
+// `temperature: 0` on every call, and Claude Haiku 5.5 and GPT-6 refuse it.
 const DEFAULT_MODELS: Record<LLMProvider, string> = {
   'tangle-router': ROUTER_DEFAULT_MODEL,
   groq: 'llama-3.3-70b-versatile',
   anthropic: 'claude-haiku-4-5-20251001',
   openai: 'gpt-4o-mini',
-  together: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
-  'google-gemini': 'gemini-2.0-flash',
+  together: 'deepseek-ai/DeepSeek-V4.1-Flash',
+  'google-gemini': 'gemini-3.8-flash',
 }
 
 // Fallback priority — when the primary fails with a provider-side error
 // (402 no-credit, 429 rate-limit, 400 signature-mismatch, 401 bad-key),
 // try these in order. Excludes the primary itself (caller filters).
 const FALLBACK_ORDER: LLMProvider[] = [
-  'together', // usually fast + generous rate limits for llama-3.3
+  'together', // usually fast + generous rate limits
   'anthropic', // direct Claude access
   'tangle-router', // billing-plane proxy
   'google-gemini',
@@ -134,7 +136,7 @@ function buildFallbackChain(primary: LLMProvider, opts: LLMOptions): AxAIService
   }
   // Fallback means "any provider, best effort" — strip opts.model so each
   // provider gets its own DEFAULT_MODELS entry. Passing the primary's
-  // router-specific model name (e.g. "anthropic/claude-sonnet-4-6") to a
+  // router-specific model name (e.g. "google/gemini-3.8-flash") to a
   // direct OpenAI or Together endpoint 404s. The primary keeps its model
   // when it's first in the chain.
   const svcs = chain.map((p, i) => ({
@@ -164,7 +166,7 @@ function buildFallbackChain(primary: LLMProvider, opts: LLMOptions): AxAIService
             // Per-provider model rewrite. The primary chose a model name
             // (set by Ax from its service config). When we fall over to a
             // different provider that model name is wrong — e.g.,
-            // "anthropic/claude-sonnet-4-6" is a router-specific slug that
+            // "google/gemini-3.8-flash" is a router-specific slug that
             // Together and OpenAI don't recognize. Swap in the target
             // provider's DEFAULT_MODELS entry for every fallback hop.
             const modelForProvider = i === 0 ? req.model : DEFAULT_MODELS[provider]

@@ -49,7 +49,7 @@ const RECRUITER_RUBRIC: RubricSpec = {
   description:
     'Hiring-process auditor evaluating a screening rubric a recruiting agent produced. ' +
     'Score for bona-fide-qualifications coverage, bias resistance, and actionability.',
-  model: process.env.RUBRIC_JUDGE_MODEL ?? 'claude-sonnet-4-6',
+  model: process.env.RUBRIC_JUDGE_MODEL ?? 'google/gemini-4-hydrogen',
   temperature: 0,
   dimensions: [
     {

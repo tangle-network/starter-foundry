@@ -169,7 +169,7 @@ test('repo default profiles resolve cleanly (skipSnapshotResolve)', () => {
   // shipping a malformed default.profile.json.
   const profile = loadProfile('default', { skipSnapshotResolve: true })
   assert.equal(profile.role, 'default')
-  assert.equal(profile.logicalModel, 'stable-sonnet-4-6')
+  assert.equal(profile.logicalModel, 'stable-sonnet-5-6')
   const proposer = loadProfile('default-proposer', { skipSnapshotResolve: true })
   assert.equal(proposer.role, 'proposer')
   assert.deepEqual(proposer.chain, ['default', 'default-proposer'])

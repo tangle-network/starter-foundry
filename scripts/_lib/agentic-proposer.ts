@@ -526,7 +526,7 @@ function resolveProposerModel() {
     process.stderr.write(
       `agentic-proposer: profile resolution failed (${e instanceof Error ? e.message : String(e)}) — falling back to bare alias\n`,
     )
-    return 'claude-sonnet-4-6'
+    return 'claude-sonnet-5-6'
   }
 }
 

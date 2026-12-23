@@ -53,7 +53,7 @@ position-bias signal that this layer exists to surface.
 ## Running
 
 ```bash
-tsx src/eval/judges/pairwise-cli.ts ./runs/v1 ./runs/v2 --judge-family claude-opus-4
+tsx src/eval/judges/pairwise-cli.ts ./runs/v1 ./runs/v2 --judge-family claude-opus-5-6
 ```
 
 Both directories must contain `outputs.json` with `{ variantId, family,

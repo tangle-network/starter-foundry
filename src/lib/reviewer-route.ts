@@ -16,7 +16,7 @@ function defaultReviewerModel(): string {
   } catch {
     // Pre-`--apply` bootstrap: fall back to bare alias. The CI bare-alias
     // scan covers RunRecords; reviewer routes are call-site, not record.
-    return 'claude-sonnet-4-6'
+    return 'claude-sonnet-5-6'
   }
 }
 
@@ -48,7 +48,7 @@ export function selectReviewerRoute(overrideModel?: string | null): ReviewerRout
   if (env.TANGLE_API_KEY) {
     return {
       url: 'https://router.tangle.tools/v1/chat/completions',
-      model: overrideModel ?? 'llama-3.1-8b-instant',
+      model: overrideModel ?? 'google/gemini-3.8-flash',
       style: 'openai',
       headers: {
         Authorization: `Bearer ${env.TANGLE_API_KEY}`,
@@ -74,8 +74,8 @@ export async function reviewerJsonCall(
               content: `${req.user}\n\nReturn JSON only. No prose outside the object.`,
             },
           ],
-          max_tokens: 2048,
-          temperature: 0.2,
+          // Thinking counts against max_tokens, and Claude 5.6 refuses temperature.
+          max_tokens: 8192,
         }
       : {
           model: route.model,

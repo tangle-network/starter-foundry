@@ -36,7 +36,7 @@ const sampleConversations = [
   { id: "conv-3", title: "Auth setup", lastMessage: "How do I add OAuth to Next.js?", updatedAt: new Date(Date.now() - 86400000) },
 ]
 
-const models = ["GPT-4o", "Claude Sonnet", "Claude Opus", "Llama 3"]
+const models = ["GPT-6.2 Sol", "Claude Sonnet", "Claude Opus", "DeepSeek V4.1 Flash"]
 
 export default function ChatPage() {
   const [messages, setMessages] = React.useState<Message[]>(sampleMessages)

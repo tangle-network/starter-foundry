@@ -615,10 +615,10 @@ export async function invokeMetaJudge(args: {
   const { createLLM } = await import('../lib/llm.js')
   const { ax } = await import('@ax-llm/ax')
   const { estimateTokens } = await import('@tangle-network/agent-eval')
-  // Don't pin a router-specific model slug like "anthropic/claude-sonnet-4-6" —
+  // Don't pin a router-specific model slug like "google/gemini-3.8-flash" —
   // it 404s on non-router providers in the fallback chain. createLLM() picks
-  // each provider's default (Claude Haiku on Anthropic, Llama 3.3 on Together,
-  // gpt-4o-mini on OpenAI, Haiku via router when the router key is present).
+  // each provider's default (Claude Haiku on Anthropic, DeepSeek V4.1 Flash on
+  // Together, Gemini 3.8 Flash via router when the router key is present).
   // Any of these are capable enough to run a 5-dimensional rubric judge.
   const llm = createLLM()
 

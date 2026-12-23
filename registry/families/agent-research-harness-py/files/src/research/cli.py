@@ -53,7 +53,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_propose.add_argument(
         "--model",
-        default="anthropic/claude-sonnet-4",
+        default="google/gemini-4-hydrogen",
         help="model id on router.tangle.tools",
     )
     p_propose.add_argument(

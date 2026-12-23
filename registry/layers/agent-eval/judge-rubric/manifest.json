@@ -11,7 +11,7 @@
   "defaults": {
     "judgesDir": "judges",
     "calibrationDir": ".evolve/agent-eval/judge-calibrations",
-    "defaultJudgeModel": "claude-sonnet-4-5",
+    "defaultJudgeModel": "google/gemini-4-hydrogen",
     "defaultJudgeTemperature": "0"
   },
   "files": [

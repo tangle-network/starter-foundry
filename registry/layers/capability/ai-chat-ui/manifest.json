@@ -7,7 +7,7 @@
     "fullstack-ts"
   ],
   "defaults": {
-    "chatModel": "gpt-4o"
+    "chatModel": "google/gemini-3.8-flash"
   },
   "files": [
     {

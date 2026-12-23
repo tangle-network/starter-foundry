@@ -83,7 +83,7 @@ The shape (single-agent variant of the schema in
       "Emit results as :::survey or :::proposal fenced blocks."
     ]
   },
-  "model": { "default": "anthropic/claude-sonnet-4-20250514" },
+  "model": { "default": "google/gemini-4-hydrogen" },
   "tools": { "bash": true, "read": true, "write": true },
   "permissions": { "bash": "ask", "write": "ask" },
   "resources": {

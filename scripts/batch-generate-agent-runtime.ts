@@ -24,7 +24,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SEED_LIST = join(REPO, 'registry/seed-list-agent-runtime.json')
 const FAMILIES_DIR = join(REPO, 'registry/families')
 const PROPOSALS_DIR = join(REPO, '.evolve/family-proposals')
-const MODEL = process.env.SF_TCLOUD_MODEL ?? 'claude-haiku-4-5-20251001'
+const MODEL = process.env.SF_TCLOUD_MODEL ?? 'google/gemini-3.8-flash'
 
 interface SeedEntry {
   familyId: string

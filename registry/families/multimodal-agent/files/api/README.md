@@ -31,7 +31,10 @@ flushes each arrival into `pre#out` as it lands.
 
 ## Provider recipes
 
-### Anthropic Claude (recommended)
+### Tangle Router, Anthropic SDK (recommended)
+
+The Router speaks the Anthropic Messages API, so the Anthropic SDK can call any
+model it serves. This recipe uses Gemini 3.8 Flash.
 
 ```ts
 import Anthropic from '@anthropic-ai/sdk'
@@ -41,7 +44,7 @@ import multer from 'multer'
 const app = express()
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
 const client = new Anthropic({
-  baseURL: 'https://router.tangle.tools/anthropic',
+  baseURL: 'https://router.tangle.tools',
   apiKey: process.env.TANGLE_API_KEY,
 })
 
@@ -63,7 +66,7 @@ app.post('/api/multimodal', upload.fields([{ name: 'image' }, { name: 'audio' }]
     })
   }
   if (audio) {
-    // Claude's text API doesn't accept audio directly — run STT first
+    // The Messages API doesn't accept audio directly — run STT first
     // (Whisper, Deepgram) and append the transcript as text:
     //   const transcript = await transcribe(audio.buffer, audio.mimetype)
     //   content.push({ type: 'text', text: `[audio transcript] ${transcript}` })
@@ -71,7 +74,7 @@ app.post('/api/multimodal', upload.fields([{ name: 'image' }, { name: 'audio' }]
   content.push({ type: 'text', text: text || 'Describe what you see/hear.' })
 
   const msg = await client.messages.create({
-    model: 'claude-sonnet-4-5',
+    model: 'google/gemini-3.8-flash',
     max_tokens: 1024,
     messages: [{ role: 'user', content }],
   })
@@ -82,9 +85,9 @@ app.post('/api/multimodal', upload.fields([{ name: 'image' }, { name: 'audio' }]
 app.listen(8787)
 ```
 
-### OpenAI GPT-4o (image + audio natively)
+### OpenAI GPT-6.3 Astra (image + audio natively)
 
-GPT-4o-audio accepts audio blocks directly without STT:
+GPT-6.3 Astra accepts audio blocks directly without STT:
 ```ts
 messages: [{
   role: 'user',
@@ -96,7 +99,7 @@ messages: [{
 }]
 ```
 
-### Google Gemini 2.x
+### Google Gemini 3.x and 4
 
 Accepts all three modalities in a single `parts` array. Use the Files API
 for anything over ~5MB.

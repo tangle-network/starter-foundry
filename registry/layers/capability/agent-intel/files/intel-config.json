@@ -3,7 +3,7 @@
   "maxConcurrentScrapes": "{{maxConcurrentScrapes}}",
   "refreshIntervalMs": "{{refreshIntervalMs}}",
   "extraction": {
-    "model": "gpt-4o-mini",
+    "model": "gpt-6-luna",
     "prompt": "Extract structured entities from the following content. Return JSON array of {type, name, data}."
   },
   "display": {

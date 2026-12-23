@@ -41,7 +41,7 @@ interface BridgeOptions {
   /** Which CLI harness to drive. Defaults to 'kimi-code'. */
   harness?: BridgeHarness
   /** Harness-specific model name. Defaults per harness:
-   * kimi-code=kimi-for-coding, claude-code=sonnet, codex=gpt-5-codex.
+   * kimi-code=kimi-for-coding, claude-code=sonnet, codex=gpt-6.2-sol.
    * Note: when going through the router (paths 2/3), the wire form
    * adds a `bridge/` prefix automatically (`bridge/<harness>/<model>`);
    * direct mode (path 1) sends `<harness>/<model>` straight to
@@ -57,7 +57,7 @@ interface BridgeOptions {
 const DEFAULT_MODELS: Record<BridgeHarness, string> = {
   'kimi-code': 'kimi-for-coding',
   'claude-code': 'sonnet',
-  codex: 'gpt-5-codex',
+  codex: 'gpt-6.2-sol',
   // For sandbox the "model" slot holds the AgentProfile id (cataloged
   // in cli-bridge's profiles/ dir). Callers MUST pass model explicitly
   // — there's no useful default since profile choice IS the dispatch.

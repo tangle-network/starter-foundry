@@ -33,14 +33,13 @@ reliably — omit the field and the frontend only renders `answer`.
 
 ## Providers
 
-- **Anthropic Claude** (Sonnet 4.5+ has vision): `messages.create` with an
-  `image` content block. Recommended — best captioning quality and the
-  most reliable "please return boxes as JSON" follower.
-- **OpenAI GPT-4o / GPT-4.1**: `chat.completions.create` with
+- **Router** (used below): send any of these request shapes to
+  `router.tangle.tools` and change models without re-wiring the client.
+- **Anthropic Claude** (Sonnet 5.6): `messages.create` with an `image`
+  content block.
+- **OpenAI** (GPT-6.2 Sol): `chat.completions.create` with
   `{ type: 'image_url', image_url: { url: dataUrl } }`.
-- **Google Gemini 2.x**: Files API or inline `inline_data`.
-- **Router:** Route through `router.tangle.tools` to failover across
-  providers without re-wiring the client.
+- **Google Gemini** (3.8 Flash): Files API or inline `inline_data`.
 
 ## Minimum viable backend (Node)
 
@@ -52,7 +51,7 @@ const app = express()
 app.use(express.json({ limit: '10mb' }))
 
 const client = new Anthropic({
-  baseURL: 'https://router.tangle.tools/anthropic',
+  baseURL: 'https://router.tangle.tools',
   apiKey: process.env.TANGLE_API_KEY,
 })
 
@@ -62,7 +61,7 @@ app.post('/api/vision', async (req, res) => {
   const base64 = image.replace(/^data:image\/\w+;base64,/, '')
 
   const result = await client.messages.create({
-    model: 'claude-sonnet-4-5',
+    model: 'google/gemini-3.8-flash',
     max_tokens: 1024,
     messages: [
       {

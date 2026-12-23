@@ -4,9 +4,9 @@ import { ChatOpenAI } from '@langchain/openai'
 import type { SwarmStateType } from '../state'
 
 const model = new ChatOpenAI({
-  model: process.env['LLM_MODEL'] ?? 'anthropic/claude-haiku-4-5',
+  model: process.env['LLM_MODEL'] ?? 'google/gemini-3.8-flash',
   configuration: {
-    baseURL: process.env['OPENAI_BASE_URL'] ?? 'https://router.tangle.tools',
+    baseURL: process.env['OPENAI_BASE_URL'] ?? 'https://router.tangle.tools/v1',
     apiKey: process.env['OPENAI_API_KEY'],
   },
 })

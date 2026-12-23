@@ -85,9 +85,9 @@ app.post('/api/multimodal', upload.fields([{ name: 'image' }, { name: 'audio' }]
 app.listen(8787)
 ```
 
-### OpenAI GPT-4o (image + audio natively)
+### OpenAI GPT-6.3 Astra (image + audio natively)
 
-GPT-4o-audio accepts audio blocks directly without STT:
+GPT-6.3 Astra accepts audio blocks directly without STT:
 ```ts
 messages: [{
   role: 'user',

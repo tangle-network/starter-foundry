@@ -56,7 +56,7 @@ test('appendRunRecord writes one line per record', () => {
 test('appendRunRecord rejects bare-alias models before writing', () => {
   const { dir, path } = freshPath()
   try {
-    const bad = { ...VALID, model: 'claude-sonnet-4-6' }
+    const bad = { ...VALID, model: 'claude-sonnet-4-5' }
     assert.throws(() => appendRunRecord(bad, path))
     // File must not exist — validator rejection happens before any write.
     assert.deepEqual(readRunRecords(path), [])
@@ -107,7 +107,7 @@ test('readRunRecords rejects validator-failing lines (e.g. bare alias) post-writ
     // Hand-write a record that bypasses appendRunRecord's validator.
     writeFileSync(
       path,
-      readFileSync(path, 'utf8') + JSON.stringify({ ...VALID, model: 'claude-sonnet-4-6' }) + '\n',
+      readFileSync(path, 'utf8') + JSON.stringify({ ...VALID, model: 'claude-sonnet-4-5' }) + '\n',
     )
     assert.throws(
       () => readRunRecords(path),

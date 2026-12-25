@@ -1,8 +1,8 @@
-import type { JudgeScore } from '@tangle-network/agent-eval'
+import type { DimensionJudgeScore } from '@tangle-network/agent-eval'
 
 export type JudgeMeasurementStatus = 'measured' | 'unmeasured'
 
-export interface WeightedJudgeScore extends JudgeScore {
+export interface WeightedJudgeScore extends DimensionJudgeScore {
   status?: JudgeMeasurementStatus
   weight?: number
 }

@@ -6,8 +6,8 @@
 //
 //   1. SCHEMA    — registry manifest schema via validate-registry.mjs
 //   2. COMPOSE   — compose smoke via dist/cli.js (reuses scaffold-bridge glue)
-//   3. BUILD     — install+build via agent-eval's SandboxHarness +
-//                  SubprocessSandboxDriver, scored with three-layer-eval's
+//   3. BUILD     — install+build via agent-eval's BuilderSession,
+//                  scored with three-layer-eval's
 //                  app-build semantics (kind='scaffold-only', null-tolerant
 //                  runtime per agent-eval PR #2)
 //
@@ -42,13 +42,8 @@ import { join, resolve, dirname, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import {
-  InMemoryTraceStore,
-  SandboxHarness,
-  SubprocessSandboxDriver,
-  TraceEmitter,
-  RunCritic,
-} from '@tangle-network/agent-eval'
+import { InMemoryTraceStore } from '@tangle-network/agent-eval'
+import { BuilderSession } from '@tangle-network/agent-eval/builder-eval'
 import { snapshotScaffold, invokeMetaJudge, HARNESS_CONFIGS } from '../dist/eval/scaffold-bridge.js'
 import {
   checkDeclaredDepUsed,
@@ -305,8 +300,8 @@ async function promoteOne(id) {
     }
   }
 
-  // Gate 3 — build. Agent-eval's SandboxHarness + SubprocessSandboxDriver
-  // run install + build in the composed scaffold dir. Scored via
+  // Gate 3 — build. Agent-eval's BuilderSession runs
+  // install + build in the composed scaffold dir. Scored via
   // three-layer-eval: kind='scaffold-only' (no runtime), complete when
   // meta (if available) + build both scored.
   //
@@ -320,54 +315,35 @@ async function promoteOne(id) {
     const composedOutDir = join(composeTmp, 'out')
     if (!existsSync(composedOutDir)) throw new Error('compose output missing')
     const family = loadJson(join(draftDir, 'manifest.json'))
-    // CRITICAL: SubprocessSandboxDriver.exec reads cwd from the per-call
-    // HarnessConfig, not the constructor. Pre-Gen-8b we passed cwd to the
-    // constructor (silently ignored) and the testCommand ran in
-    // starter-foundry's working dir — where `tsc --noEmit` always passes.
-    // That's why the strict gate from Gen 8 didn't actually catch broken
-    // scaffolds in end-to-end testing. Set cwd on the harness instead.
+    // cwd must be set here. Without it the command runs in starter-foundry
+    // itself, where `tsc --noEmit` always passes.
     const harnessConfig = { ...harnessConfigForFamily(family), cwd: composedOutDir }
-    const store = new InMemoryTraceStore()
-    const driver = new SubprocessSandboxDriver()
-    const harness = new SandboxHarness(driver)
-    const emitter = new TraceEmitter(store)
-    const run = await emitter.startRun({ projectId: `promote:${id}`, layer: 'app-build' })
-    const harnessResult = await harness.run(harnessConfig, emitter)
-    await emitter.endRun({
-      pass: harnessResult.passed,
-      score: harnessResult.score,
-    })
-    const shipResult = { result: harnessResult }
-    const critic = new RunCritic()
-    const critScore = await critic.score(store, run.runId)
+    const session = new BuilderSession(new InMemoryTraceStore(), { projectId: `promote:${id}` })
+    await session.startChat()
+    const { result: harnessResult } = await session.ship({ harness: harnessConfig })
     buildReport = {
       kind: 'scaffold-only' as const,
       buildScore: harnessResult.score,
       complete: harnessResult.passed,
-      runScore: critScore,
     }
-    if (!shipResult.result?.passed) {
+    if (!harnessResult.passed) {
       writeFileSync(
         join(draftDir, 'validation-errors.json'),
         JSON.stringify(
           {
             gate: 'build',
             buildReport,
-            stdout: shipResult.result?.test?.stdout?.slice(-2000) ?? '',
-            stderr: shipResult.result?.test?.stderr?.slice(-2000) ?? '',
+            stdout: harnessResult.test?.stdout?.slice(-2000) ?? '',
+            stderr: harnessResult.test?.stderr?.slice(-2000) ?? '',
           },
           null,
           2,
         ),
       )
-      return fail(
-        id,
-        'compose-pass',
-        `build failed: score=${(shipResult.result?.score ?? 0).toFixed(2)}`,
-      )
+      return fail(id, 'compose-pass', `build failed: score=${harnessResult.score.toFixed(2)}`)
     }
     console.log(
-      `  ✓ ${id} build-pass (score=${shipResult.result.score.toFixed(2)}, kind=${buildReport.kind})`,
+      `  ✓ ${id} build-pass (score=${harnessResult.score.toFixed(2)}, kind=${buildReport.kind})`,
     )
     // Snapshot BEFORE teardown — files vanish when compose tmp is rm'd.
     try {

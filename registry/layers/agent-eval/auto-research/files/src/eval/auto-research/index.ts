@@ -7,7 +7,7 @@
  *   - `analyzeOptimization` — captured runs → decision report with lift,
  *     cost/quality frontier, and ranked recommendations (loop.ts)
  *   - `proposeReview` (propose-review.ts)
- *   - `frontier`, `diverseFrontier`, `DEFAULT_OBJECTIVES` (pareto.ts)
+ *   - `frontier`, `DEFAULT_OBJECTIVES` (pareto.ts)
  */
 
 export {
@@ -41,7 +41,6 @@ export {
 
 export {
   frontier,
-  diverseFrontier,
   DEFAULT_OBJECTIVES,
   type VariantPoint,
   type Objective,

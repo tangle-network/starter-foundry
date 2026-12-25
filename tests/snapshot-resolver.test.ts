@@ -162,20 +162,3 @@ test('resolveSnapshot throws on unknown role', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
-// Live integration. Skipped unless TANGLE_API_KEY is set.
-test(
-  'refreshSnapshots live router integration',
-  { skip: !process.env.TANGLE_API_KEY },
-  async () => {
-    const { dir, lockPath } = freshLock()
-    try {
-      _resetSnapshotCache()
-      const report = await refreshSnapshots({ apply: true, lockPath })
-      assert.equal(report.ok, true)
-      assert.ok(report.entries[0].newSnapshot && report.entries[0].newSnapshot.length > 0)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  },
-)

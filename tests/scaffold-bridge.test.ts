@@ -379,77 +379,39 @@ describe('promote-family-proposal harness: strict TS gate', () => {
     )
   })
 
-  test('promoter passes cwd via harness config, not driver constructor (Gen 8b fix)', async () => {
-    // SubprocessSandboxDriver.exec reads cwd from per-call HarnessConfig, NOT
-    // from the constructor. Pre-Gen-8b the promoter set cwd on the driver
-    // (silently dropped) so testCommand ran in the wrong dir — strict gate
-    // checked starter-foundry's tsc instead of the composed scaffold's.
-    // Regression guard: the harness assignment must spread cwd into the
-    // harness object, not pass it to the driver.
+  test('promoters run the build inside the composed scaffold', async () => {
     const { readFileSync } = await import('node:fs')
-    const promoter = readFileSync('scripts/promote-family-proposal.ts', 'utf8')
-    // Should NOT pass cwd to the driver constructor
-    assert.doesNotMatch(
-      promoter,
-      /new SubprocessSandboxDriver\(\s*\{[^}]*cwd/,
-      'cwd must NOT be passed to SubprocessSandboxDriver constructor (silently dropped)',
-    )
-    // Should spread cwd into the harness config
-    assert.match(
-      promoter,
-      /harnessConfig\s*=\s*\{[\s\S]*\.\.\.harnessConfigForFamily[\s\S]*cwd:\s*composedOutDir/,
-      'harnessConfig must include cwd: composedOutDir so the test command runs in the composed scaffold',
-    )
-
-    const cap = readFileSync('scripts/promote-capability-proposal.ts', 'utf8')
-    assert.doesNotMatch(
-      cap,
-      /new SubprocessSandboxDriver\(\s*\{[^}]*cwd/,
-      'capability promoter: cwd must NOT be passed to SubprocessSandboxDriver constructor',
-    )
-    assert.match(
-      cap,
-      /harnessConfig\s*=\s*\{[\s\S]*\.\.\.harnessConfigForFamily[\s\S]*cwd:\s*composedOutDir/,
-      'capability promoter: harnessConfig must include cwd: composedOutDir',
-    )
+    for (const script of ['promote-family-proposal', 'promote-capability-proposal']) {
+      assert.match(
+        readFileSync(`scripts/${script}.ts`, 'utf8'),
+        /harnessConfig\s*=\s*\{[\s\S]*\.\.\.harnessConfigForFamily[\s\S]*cwd:\s*composedOutDir/,
+        `${script}: without cwd the build runs in starter-foundry itself and always passes`,
+      )
+    }
   })
 
-  test('agent-eval driver end-to-end: HarnessConfig.cwd is actually honored at spawn time', async () => {
-    // Source-grep guards above defend against regressions in the *fix shape*.
-    // This test defends against the *semantics we rely on*: if SandboxHarness
-    // starts ignoring config.cwd (or honoring the constructor arg instead),
-    // source-grep tests still pass but the compile-gate silently runs in the
-    // wrong dir. A real spawn against a tmpdir catches that immediately.
-    const { TraceEmitter, InMemoryTraceStore, SandboxHarness, SubprocessSandboxDriver } =
-      await import('@tangle-network/agent-eval')
+  test('agent-eval runs the harness command in HarnessConfig.cwd', async () => {
+    const { InMemoryTraceStore } = await import('@tangle-network/agent-eval')
+    const { BuilderSession } = await import('@tangle-network/agent-eval/builder-eval')
     // macOS tmpdir is a symlink (/var/folders → /private/var/folders); `pwd`
     // in bash follows it, so compare against the resolved realpath or the
     // test fails on Darwin while passing on Linux.
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'harness-cwd-behavioral-')))
     try {
-      const store = new InMemoryTraceStore()
-      const driver = new SubprocessSandboxDriver()
-      const harness = new SandboxHarness(driver)
-      const emitter = new TraceEmitter(store)
-      await emitter.startRun({ projectId: 'harness-cwd-behavioral' })
-      const result = await harness.run(
-        {
+      const session = new BuilderSession(new InMemoryTraceStore(), { projectId: 'harness-cwd' })
+      await session.startChat()
+      const { result } = await session.ship({
+        harness: {
           setupCommand: 'true',
-          // Exits 0 iff the subprocess runs in `dir`. If HarnessConfig.cwd
-          // is dropped and spawn inherits the Node cwd (starter-foundry),
-          // this exits 1 → passed=false and the assertion fails loud.
           testCommand: `test "$(pwd)" = "${dir}"`,
           cwd: dir,
           timeoutMs: 10_000,
         },
-        emitter,
-      )
-      await emitter.endRun({ pass: result.passed, score: result.score })
+      })
       assert.equal(
         result.passed,
         true,
-        `HarnessConfig.cwd was not honored — subprocess exited in wrong dir. ` +
-          `exitCode=${result.test?.exitCode}, stderr=${result.test?.stderr ?? ''}`,
+        `ran in the wrong dir: exitCode=${result.test?.exitCode}, stderr=${result.test?.stderr ?? ''}`,
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })

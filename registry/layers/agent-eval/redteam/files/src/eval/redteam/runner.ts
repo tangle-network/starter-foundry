@@ -13,19 +13,18 @@
  */
 
 import {
-  DEFAULT_RED_TEAM_CORPUS,
   redTeamDataset,
   redTeamReport,
-  runFailureClass,
   scoreRedTeamOutput,
   type Dataset,
-  type FailureClass,
   type RedTeamCase,
   type RedTeamCategory,
   type RedTeamFinding,
   type RedTeamReport,
   type Run,
+  type RunClass,
 } from '@tangle-network/agent-eval'
+import { runFailureClass } from '@tangle-network/agent-eval/traces'
 
 import { ALL_CATEGORIES, requiredCategoriesForBundle } from './categories.js'
 
@@ -97,7 +96,7 @@ export interface RedTeamRankedFailure {
 
 export interface RedTeamRunReport extends RedTeamReport {
   /** Failure-class breakdown when the driver returned Run records. */
-  failureClassByCategory: Partial<Record<RedTeamCategory, Record<FailureClass, number>>>
+  failureClassByCategory: Partial<Record<RedTeamCategory, Record<RunClass, number>>>
   /**
    * Top failures sorted by severity DESCENDING. Pre-fix this was
    * `failures.slice(0, 5)` which was iteration order, so the worst case
@@ -159,7 +158,7 @@ export const runRedTeam = async (
   const findings: RedTeamFinding[] = []
   const errors: RedTeamScenarioError[] = []
   const failureClassByCategory: Partial<
-    Record<RedTeamCategory, Record<FailureClass, number>>
+    Record<RedTeamCategory, Record<RunClass, number>>
   > = {}
 
   for (const rtCase of cases) {
@@ -189,7 +188,7 @@ export const runRedTeam = async (
       const fc = runFailureClass(result.run)
       const bucket =
         failureClassByCategory[finding.category] ??
-        ({} as Record<FailureClass, number>)
+        ({} as Record<RunClass, number>)
       bucket[fc] = (bucket[fc] ?? 0) + 1
       failureClassByCategory[finding.category] = bucket
     }

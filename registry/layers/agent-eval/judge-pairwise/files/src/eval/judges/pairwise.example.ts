@@ -14,7 +14,6 @@ import {
   type PairwiseJudge,
   type VariantOutputs,
 } from './pairwise-runner.js'
-import { DEFAULT_RUN_SCORE_WEIGHTS } from '@tangle-network/agent-eval'
 
 const exampleVariantA: VariantOutputs = {
   variantId: 'prompt-v1',
@@ -84,7 +83,6 @@ export const runExample = async (): Promise<void> => {
     variantB: exampleVariantB,
     judge: replayJudge,
     judgeFamily: 'claude-opus-5-6',
-    optimizerConfig: { weights: DEFAULT_RUN_SCORE_WEIGHTS },
   })
   if (Math.abs(report.bias.position.avgDelta) > 0.1) {
     throw new Error(

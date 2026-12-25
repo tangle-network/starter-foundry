@@ -19,7 +19,7 @@ It composes the upstream agent-eval primitives:
   winner.
 - `runProposeReview` — propose / verify / review inner loop for the
   hypothesis proposer.
-- `paretoFrontier` + `paretoFrontierWithCrowding` — multi-objective
+- `paretoFrontier` — multi-objective
   filtering across (quality, cost, latency).
 - `bootstrapCi` + `cohensD` — statistical sign-off in the validator
   pass.

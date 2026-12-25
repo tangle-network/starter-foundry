@@ -6,14 +6,12 @@
  * improvement; the validator should surface BOTH points on the frontier
  * and let the operator decide.
  *
- * This module composes `paretoFrontier` and `paretoFrontierWithCrowding`
- * from agent-eval. The default objectives are the three axes every
+ * This module composes `paretoFrontier` from agent-eval. The default objectives are the three axes every
  * research-harness should be tracking; consumers can override.
  */
 
 import {
   paretoFrontier,
-  paretoFrontierWithCrowding,
   type Objective,
   type ParetoResult,
 } from '@tangle-network/agent-eval'
@@ -43,18 +41,6 @@ export function frontier(
   objectives: Objective<VariantPoint>[] = DEFAULT_OBJECTIVES,
 ): ParetoResult<VariantPoint> {
   return paretoFrontier(candidates, objectives)
-}
-
-/**
- * NSGA-II frontier with crowding-distance tie-break. Returns the frontier
- * sorted by descending crowding distance — `.slice(0, k)` to pick K
- * diverse winners when a single scalar isn't desired.
- */
-export function diverseFrontier(
-  candidates: VariantPoint[],
-  objectives: Objective<VariantPoint>[] = DEFAULT_OBJECTIVES,
-): Array<{ candidate: VariantPoint; distance: number }> {
-  return paretoFrontierWithCrowding(candidates, objectives)
 }
 
 export type { Objective, ParetoResult } from '@tangle-network/agent-eval'

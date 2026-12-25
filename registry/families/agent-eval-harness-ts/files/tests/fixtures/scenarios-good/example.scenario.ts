@@ -1,8 +1,8 @@
 // Fixture for runner tests — a fully-shaped Scenario that the layer's
 // strict loader accepts.
-import type { Scenario } from '@tangle-network/agent-eval'
+import type { ProductScenario } from '@tangle-network/agent-eval'
 
-const scenario: Scenario = {
+const scenario: ProductScenario = {
   id: 'fixture-good',
   persona: 'developer',
   label: 'happy-path',

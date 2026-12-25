@@ -1,7 +1,5 @@
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  - '@tangle-network/agent-core@0.4.25'
-  - '@tangle-network/agent-eval@2.0.29'
-  - '@tangle-network/agent-interface@0.36.0'
-overrides:
-  '@tangle-network/agent-eval>@hono/node-server': 2.0.11
+  - '@tangle-network/agent-eval@4.0.0'
+allowBuilds:
+  esbuild: true

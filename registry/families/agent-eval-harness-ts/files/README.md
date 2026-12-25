@@ -36,9 +36,8 @@ Outputs land in `.evolve/scorecard.json` (latest) and
 - `src/eval/campaign.ts` — **launch-decision-grade** entrypoint
   (agent-eval 0.22+). Wraps `runEvalCampaign` for sweeps over
   (variants × scenarios × seeds) with paired bootstrap CIs +
-  anytime-valid sequential verdicts. The four capture-integrity
-  directives are wired by construction — the caller can't skip one
-  without rewriting the function. Import + call from your own
+  anytime-valid sequential verdicts. Every model call through
+  `ctx.chat` is recorded. Import + call from your own
   script when you have variants to compare.
 - `src/eval/scorecard.ts` — produces `scorecard.json` matching the
   project-level dashboard shape (timestamp, aggregate, flows[]).
@@ -49,27 +48,22 @@ Outputs land in `.evolve/scorecard.json` (latest) and
 
 ## Capture integrity (agent-eval 0.21+)
 
-Every `pnpm eval` run wires the four directives from the agent-eval
-skill's "Capture integrity" section by default:
+Every `pnpm eval` run does this by default:
 
 1. **`RawProviderSink`** — a `FileSystemRawProviderSink` per scenario
    under `.evolve/agent-eval/raw-events/<scenarioId>/`. Headers + body
    credentials are redacted at persistence. The runner passes the sink
    directly to its run-bound judge client.
-2. **`assertLlmRoute`** at preflight — fires when `EVAL_LLM_BASE_URL`
-   is set. Fails loud if the sweep would silently fall back to the
-   public router or run unauthenticated.
+2. **Key check** before the first scenario: with `EVAL_LLM_BASE_URL` set
+   and no key, the run stops.
 3. **`assertRunCaptured`** after each scenario — verifies the run wrote
    an outcome and every expected `LlmSpan` has a matching raw request
    event. Default `EVAL_INTEGRITY=log` surfaces issues
    on the outcome row; `EVAL_INTEGRITY=strict` fails the scenario;
    `EVAL_INTEGRITY=off` disables the wiring.
-4. **`onRunComplete` hooks** — supported on the campaign path; pass
-   `traceAnalystOnRunComplete(...)` via `onRunComplete` in
-   `runCampaign` opts. The single-run path uses
-   `runTestGradedScenario` which constructs its own emitter — wire
-   the analyst out-of-band or migrate to `runCampaign` when a hook is
-   load-bearing.
+4. **`onRunComplete` hooks**, on the campaign path only: pass
+   `traceAnalystOnRunComplete(...)` to `runEvalCampaign` in
+   `src/eval/campaign.ts`.
 
 Env knobs:
 
@@ -77,7 +71,7 @@ Env knobs:
 | --- | ------- | ------ |
 | `EVAL_TARGET_BASE_URL` | `http://127.0.0.1:8787` | Base URL whose `/chat` route receives scenario turns. |
 | `EVAL_INTEGRITY` | `log` | `off` \| `log` \| `strict` capture-integrity policy. |
-| `EVAL_LLM_BASE_URL` | unset | Triggers `assertLlmRoute` preflight. |
+| `EVAL_LLM_BASE_URL` | Tangle Router | Endpoint for model-based judges. Needs a key. |
 | `EVAL_LLM_API_KEY` | unset | Auth for the LLM judge route (falls back to `TANGLE_API_KEY`). |
 | `EVAL_LLM_PROVIDER` | unset | Pin the expected provider (`openai`, `anthropic`, …). |
 
@@ -99,12 +93,13 @@ const result = await runCampaign({
   ],
   scenarios: [{ scenarioId: 'math-1' }, { scenarioId: 'tools-a' }],
   seeds: [0, 1, 2],
-  llmOpts: { baseUrl: process.env.EVAL_LLM_BASE_URL!, apiKey: process.env.TANGLE_API_KEY! },
+  llm: { baseUrl: 'https://router.tangle.tools/v1', apiKey: process.env.TANGLE_API_KEY! },
   runner: async (ctx) => {
     await ctx.emitter.startRun({ scenarioId: ctx.scenarioId, variantId: ctx.variantId })
-    // ... call the agent under test, score the response ...
+    // ... call the agent under test, score the response with ctx.chat ...
     await ctx.emitter.endRun({ pass, score })
-    return { pass, score, costUsd, tokenUsage, model, promptHash, configHash }
+    // costProvenance: { kind: 'observed', usd: costUsd }, or { kind: 'uncaptured', usd: null }.
+    return { pass, score, costUsd, costProvenance, tokenUsage, model, promptHash, configHash }
   },
 })
 

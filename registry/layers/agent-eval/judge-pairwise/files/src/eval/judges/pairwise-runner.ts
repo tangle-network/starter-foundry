@@ -21,17 +21,20 @@
 
 import {
   PairwiseSteeringOptimizer,
-  positionalBias,
   verbosityBias,
-  selfPreference,
   type CandidateScore,
-  type PositionalBiasResult,
   type VerbosityBiasResult,
-  type SelfPreferenceResult,
   type SteeringOptimizationResult,
   type SteeringOptimizationRow,
-  type SteeringOptimizerConfig,
 } from '@tangle-network/agent-eval'
+import {
+  positionalBias,
+  selfPreference,
+  type PositionalBiasResult,
+  type SelfPreferenceResult,
+} from '@tangle-network/agent-eval/meta-eval'
+
+type SteeringOptimizerConfig = Parameters<PairwiseSteeringOptimizer['optimize']>[1]
 
 /**
  * Pairwise judge function. Called with the two variant outputs in

@@ -8,7 +8,7 @@
 import {
   HeldOutGate as AgentEvalHeldOutGate,
   mcnemar,
-  pairRunRecords,
+  pairCandidateRunRecords,
   pairedRiskDifference,
   type RunRecord,
 } from '@tangle-network/agent-eval'
@@ -22,10 +22,7 @@ function isRealnessGated(record: RunRecord): boolean {
  * RAW score on one split — no cross-split fallback, no anti-Goodhart gate.
  * Local copy of the helper agent-eval 2.0 stopped exporting publicly.
  */
-function observedSplitScore(
-  record: RunRecord,
-  split: 'search' | 'holdout',
-): number | undefined {
+function observedSplitScore(record: RunRecord, split: 'search' | 'holdout'): number | undefined {
   return split === 'search' ? record.outcome.searchScore : record.outcome.holdoutScore
 }
 
@@ -83,10 +80,10 @@ function pairedHoldoutScores(
   candidate: readonly RunRecord[],
   baseline: readonly RunRecord[],
 ): PairedHoldoutScores {
-  const pairing = pairRunRecords(scoredHoldoutRuns(baseline), scoredHoldoutRuns(candidate))
+  const pairing = pairCandidateRunRecords(scoredHoldoutRuns(baseline), scoredHoldoutRuns(candidate))
   return {
     baseline: pairing.pairs.map((pair) => holdoutScore(pair.baseline)),
-    candidate: pairing.pairs.map((pair) => holdoutScore(pair.treatment)),
+    candidate: pairing.pairs.map((pair) => holdoutScore(pair.candidate)),
   }
 }
 

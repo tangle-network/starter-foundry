@@ -4,7 +4,7 @@
 // import line short + uniform.
 
 export type {
-  Scenario,
+  ProductScenario as Scenario,
   Turn,
   ArtifactCheck,
   Dataset,

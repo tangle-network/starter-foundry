@@ -4,9 +4,9 @@
 //   1. Load every Scenario exported from `scenarios/*.scenario.ts`.
 //   2. For each scenario, build a TestGradedScenario whose harness.testCommand
 //      executes every turn against the target URL and records the responses.
-//   3. Delegate to `runTestGradedScenario` from agent-eval — it spawns the
-//      command via SubprocessSandboxDriver, emits a Run, persists spans
-//      via FileSystemTraceStore.
+//   3. Run it through agent-eval's `BuilderSession.runAppScenario`, which
+//      starts the command in the project root and records a Run and its
+//      spans in FileSystemTraceStore.
 //   4. Run each applicable JudgeFn over the complete conversation and
 //      aggregate dimensions by rubric weights.
 //   5. Emit a scorecard via `writeScorecard` (see scorecard.ts).
@@ -15,9 +15,8 @@
 //   - Allocates a `FileSystemRawProviderSink` per run, rooted under
 //     `<tracesDir>/raw-events/<runId>/`, and passes it directly to the
 //     run-bound judge client.
-//   - When `EVAL_LLM_BASE_URL` is set the runner calls `assertLlmRoute`
-//     at preflight so the sweep fails loud if it would silently fall
-//     back to the public router.
+//   - When `EVAL_LLM_BASE_URL` is set without a key, the runner stops
+//     before the first scenario.
 //   - Strict checks require raw request coverage for every local model
 //     span, while non-model scenarios require only a completed outcome.
 //
@@ -29,18 +28,11 @@ import { resolve, join, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   FileSystemTraceStore,
-  fileExperimentStore,
-  SubprocessSandboxDriver,
-  assertLlmRoute,
-  LlmRouteAssertionError,
-  runTestGradedScenario,
-  type Scenario,
-  type TestGradedScenario,
-  type TestGradedRunResult,
   type JudgeFn,
   type JudgeInput,
   type CollectedArtifacts,
 } from '@tangle-network/agent-eval'
+import { BuilderSession, type RunAppScenarioOptions } from '@tangle-network/agent-eval/builder-eval'
 import {
   FileSystemRawProviderSink,
   assertRunCaptured,
@@ -53,12 +45,16 @@ import {
 // silently diverging from the layer's strict checks. Per CLAUDE.md
 // "extend, don't duplicate", the runner imports the layer's loader.
 import { loadScenarios, type LoadedScenario } from './scenario-loader.js'
+import type { Scenario } from './scenario-types.js'
 import { writeScorecard, type ScorecardFlow } from './scorecard.js'
 import { decodeConversationOutput } from './conversation.js'
 import { createJudgeClient } from './judge-client.js'
 import { aggregateJudgeScores, judgeAppliesTo, type WeightedJudgeScore } from './judge-policy.js'
 
 export type IntegrityMode = 'off' | 'log' | 'strict'
+
+type TestGradedScenario = RunAppScenarioOptions['scenario']
+type TestGradedRunResult = Awaited<ReturnType<BuilderSession['runAppScenario']>>
 
 export interface RunnerOptions {
   /** Project root — defaults to cwd of the runner. */
@@ -73,8 +69,6 @@ export interface RunnerOptions {
   judgesDir?: string
   /** Override traces dir (default: <root>/.evolve/agent-eval/traces). */
   tracesDir?: string
-  /** Override experiments dir (default: <root>/.evolve/agent-eval/experiments). */
-  experimentsDir?: string
   /**
    * Root for per-run `FileSystemRawProviderSink` directories. Default:
    * `<tracesDir>/../raw-events`. Disabled when `integrityMode` is `'off'`.
@@ -85,7 +79,7 @@ export interface RunnerOptions {
   /** Variant label tagged onto every Run for A/B compares. */
   variantId?: string
   /**
-   * Capture-integrity behaviour after each `runTestGradedScenario`:
+   * Capture-integrity behaviour after each scenario:
    *
    *   - `'off'`   — skip raw-sink wiring and `assertRunCaptured`.
    *   - `'log'`   — assert and surface issues on the outcome row, but do
@@ -96,14 +90,7 @@ export interface RunnerOptions {
    * Honours `EVAL_INTEGRITY` env var when unset.
    */
   integrityMode?: IntegrityMode
-  /**
-   * Optional LLM client options carried only for the preflight route guard.
-   * When `baseUrl` is set the runner calls `assertLlmRoute` once before any
-   * scenario runs so the sweep fails loud if it would silently fall back
-   * to the public router. Mirrors the `LlmClientOptions` shape from
-   * agent-eval; pass `{ baseUrl, provider, apiKey }` for the LLM judge
-   * route you actually want to exercise.
-   */
+  /** Endpoint and key for model-based judges. The environment fills in what is unset. */
   llmOpts?: {
     baseUrl?: string
     provider?: string
@@ -188,7 +175,11 @@ async function loadJudgesFrom(dir: string): Promise<LoadedJudge[]> {
 //
 // Default policy: every turn is POST-ed in order by conversation-cli.ts.
 // Each request carries the complete user/assistant history accumulated so far.
-function toTestGraded(scenario: Scenario, targetUrl: string): TestGradedScenario {
+function toTestGraded(
+  scenario: Scenario,
+  targetUrl: string,
+  projectRoot: string,
+): TestGradedScenario {
   const customTestCommand = (scenario as Scenario & { testCommand?: string }).testCommand
   const encodedScenario = Buffer.from(
     JSON.stringify({
@@ -206,6 +197,7 @@ function toTestGraded(scenario: Scenario, targetUrl: string): TestGradedScenario
     description: scenario.label ?? scenario.thesis ?? scenario.id,
     harness: {
       testCommand: customTestCommand ?? defaultTest,
+      cwd: projectRoot,
       timeoutMs: 30_000,
     },
     passThreshold: 1.0,
@@ -265,46 +257,23 @@ export async function runHarness(opts: RunnerOptions = {}): Promise<RunReport> {
   const scenariosDir = opts.scenariosDir ?? join(projectRoot, 'scenarios')
   const judgesDir = opts.judgesDir ?? join(projectRoot, 'judges')
   const tracesDir = opts.tracesDir ?? join(projectRoot, '.evolve', 'agent-eval', 'traces')
-  const experimentsDir =
-    opts.experimentsDir ?? join(projectRoot, '.evolve', 'agent-eval', 'experiments')
   const rawEventsDir = opts.rawEventsDir ?? join(projectRoot, '.evolve', 'agent-eval', 'raw-events')
   const scorecardPath = opts.scorecardPath ?? join(projectRoot, '.evolve', 'scorecard.json')
   const variantId = opts.variantId ?? process.env.EVAL_VARIANT_ID
   const integrityMode = resolveIntegrityMode(opts.integrityMode)
 
-  // ── 0.21 Directive 2: assert the route at preflight ───────────────────
-  // Pure function; no I/O. Only runs when a baseUrl is supplied (env or
-  // opts) — the eval-harness ships with no LLM judge by default, so we
-  // don't want to block users who never call an LLM. When a route IS
-  // declared, fail loud before any scenario runs.
   const llmBaseUrl = opts.llmOpts?.baseUrl ?? process.env.EVAL_LLM_BASE_URL
   const llmApiKey =
     opts.llmOpts?.apiKey ?? process.env.EVAL_LLM_API_KEY ?? process.env.TANGLE_API_KEY
   const llmProvider = opts.llmOpts?.provider ?? process.env.EVAL_LLM_PROVIDER
-  if (llmBaseUrl) {
-    try {
-      assertLlmRoute(
-        { baseUrl: llmBaseUrl, apiKey: llmApiKey, provider: llmProvider },
-        { requireExplicitBaseUrl: true, requireAuth: true },
-      )
-    } catch (err) {
-      if (err instanceof LlmRouteAssertionError) {
-        throw new Error(
-          `eval-harness: preflight route check failed (code=${err.code}). ` +
-            `Set EVAL_LLM_BASE_URL + auth, or unset to skip the check. ${err.message}`,
-        )
-      }
-      throw err
-    }
+  if (llmBaseUrl && !llmApiKey) {
+    throw new Error(
+      'eval-harness: EVAL_LLM_BASE_URL is set but there is no key. Set EVAL_LLM_API_KEY or TANGLE_API_KEY.',
+    )
   }
 
   const traceStore = new FileSystemTraceStore({ dir: tracesDir })
-  // Experiment store: agent-eval 0.99 exposes this as the `fileExperimentStore`
-  // factory (replacing the old `FileSystemExperimentStore` class). Constructed
-  // so callers extending this runner can persist experiment metadata alongside
-  // traces; `void` marks the intentional construct-for-availability.
-  void fileExperimentStore(experimentsDir)
-  const driver = new SubprocessSandboxDriver({ cwd: projectRoot }) // muffle-ok: agent-eval honors constructor cwd as fallback when HarnessConfig.cwd is unset; runTestGradedScenario does not thread per-call cwd here, so the constructor arg is the active value.
+  const session = new BuilderSession(traceStore, { projectId: 'eval-harness' })
 
   const loaded: LoadedScenario[] = await loadScenarios(scenariosDir)
   if (loaded.length === 0) {
@@ -314,10 +283,11 @@ export async function runHarness(opts: RunnerOptions = {}): Promise<RunReport> {
   }
   const judges = await loadJudgesFrom(judgesDir)
 
+  await session.startChat()
   const integrityReports: Record<string, RunIntegrityReport> = {}
   const outcomes: ScenarioOutcome[] = []
   for (const { scenario, filePath } of loaded) {
-    const tgs = toTestGraded(scenario, targetUrl)
+    const tgs = toTestGraded(scenario, targetUrl, projectRoot)
     const startedAt = Date.now()
     const applicableJudges = judges.filter((judge) =>
       judgeAppliesTo(judge.dimensions, scenario.dimensions),
@@ -326,7 +296,8 @@ export async function runHarness(opts: RunnerOptions = {}): Promise<RunReport> {
 
     let result: TestGradedRunResult
     try {
-      result = await runTestGradedScenario(tgs, traceStore, { driver, variantId })
+      result = await session.runAppScenario({ scenario: tgs })
+      if (variantId) await traceStore.updateRun(result.runId, { variantId })
     } catch (error) {
       outcomes.push({
         scenarioId: scenario.id,
@@ -545,6 +516,11 @@ export async function runHarness(opts: RunnerOptions = {}): Promise<RunReport> {
       ? null
       : measuredOutcomes.reduce((sum, outcome) => sum + outcome.score, 0) /
         measuredOutcomes.length
+
+  await session.endChat({
+    pass: aggregate !== null && aggregate >= threshold,
+    ...(aggregate === null ? {} : { score: aggregate }),
+  })
 
   const flows: ScorecardFlow[] = outcomes.map((outcome) => ({
     name: outcome.scenarioId,

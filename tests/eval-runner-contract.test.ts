@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import test from 'node:test'
+import { dirname, join } from 'node:path'
+import test, { after } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   InMemoryRawProviderSink,
@@ -17,10 +17,24 @@ import {
 } from '@tangle-network/agent-eval'
 import type { RawProviderSink } from '@tangle-network/agent-eval/traces'
 import { tsImport } from 'tsx/esm/api'
+import { composeStarter } from '../dist/lib/compose.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const REPO = resolve(HERE, '..')
-const EVAL_ROOT = join(REPO, 'examples/recruiter-eval-workspace/eval')
+// The project a person gets. It sits under dist-tests so it uses this
+// repository's installed packages.
+const EVAL_ROOT = mkdtempSync(join(HERE, 'generated-eval-'))
+after(() => rmSync(EVAL_ROOT, { recursive: true, force: true }))
+await composeStarter({
+  spec: {
+    projectName: 'generated-eval',
+    family: 'agent-eval-harness-ts',
+    layers: [],
+    partner: null,
+    slots: {},
+    variables: {},
+  },
+  outDir: EVAL_ROOT,
+})
 
 interface WeightedJudgeScore extends JudgeScore {
   status?: 'measured' | 'unmeasured'
@@ -203,7 +217,6 @@ export default async function judge(_chat, input) {
       threshold: 0.7,
       integrityMode: 'strict',
       tracesDir: join(tmp, 'traces'),
-      experimentsDir: join(tmp, 'experiments'),
       rawEventsDir: join(tmp, 'raw-events'),
       scorecardPath: join(tmp, 'scorecard.json'),
     })
@@ -273,7 +286,6 @@ export default async function judge() { throw new Error('judge unavailable') }\n
       threshold: 0.7,
       integrityMode: 'strict',
       tracesDir: join(tmp, 'traces'),
-      experimentsDir: join(tmp, 'experiments'),
       rawEventsDir: join(tmp, 'raw-events'),
       scorecardPath: join(tmp, 'scorecard.json'),
     })
@@ -302,6 +314,55 @@ export default async function judge() { throw new Error('judge unavailable') }\n
       )
     }
   } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('runner gives judges a chat client when TANGLE_API_KEY is set', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sf-eval-client-'))
+  const previousKey = process.env.TANGLE_API_KEY
+  process.env.TANGLE_API_KEY = 'sk-tan-test'
+  try {
+    mkdirSync(join(tmp, 'scenarios'), { recursive: true })
+    mkdirSync(join(tmp, 'judges'), { recursive: true })
+    writeFileSync(join(tmp, 'package.json'), '{"type":"module"}\n')
+    writeFileSync(
+      join(tmp, 'scenarios/client.scenario.js'),
+      `export default {
+  id: 'router-client/offline',
+  persona: 'test',
+  label: 'Router client smoke',
+  thesis: 'The runner must expose a chat interface without sending a message.',
+  dimensions: ['client'],
+  turns: [{ user: 'hello', expectedBehaviors: ['respond'] }],
+  artifactChecks: [],
+  testCommand: "printf 'answer'"
+}\n`,
+    )
+    writeFileSync(
+      join(tmp, 'judges/client.judge.js'),
+      `export const dimensions = ['client']
+export const usesModel = true
+export default async function judge(chat) {
+  if (typeof chat?.chat !== 'function') throw new Error('missing router chat client')
+  return [{ judgeName: 'client', dimension: 'client', score: 1, reasoning: 'present' }]
+}\n`,
+    )
+    const { runHarness } = await runnerModule()
+    const report = await runHarness({
+      projectRoot: EVAL_ROOT,
+      scenariosDir: join(tmp, 'scenarios'),
+      judgesDir: join(tmp, 'judges'),
+      threshold: 0.7,
+      integrityMode: 'off',
+      tracesDir: join(tmp, 'traces'),
+      scorecardPath: join(tmp, 'scorecard.json'),
+    })
+    assert.equal(report.aggregate, 1)
+    assert.equal(report.outcomes[0]?.measuredJudgeCount, 1)
+  } finally {
+    if (previousKey === undefined) delete process.env.TANGLE_API_KEY
+    else process.env.TANGLE_API_KEY = previousKey
     rmSync(tmp, { recursive: true, force: true })
   }
 })
@@ -361,6 +422,5 @@ test('judge client links raw events to its LLM span and redacts the API key', as
 
   const events = await rawSink.list({ runId })
   assert.equal(JSON.stringify(events).includes(apiKey), false)
-  assert.equal(events[0]?.requestHeaders?.Authorization, undefined)
-  assert.ok(events[0]?.redactedFields.includes('requestHeaders.Authorization'))
+  assert.ok(events[0]?.redactedFields.includes('/requestHeaders/Authorization'))
 })

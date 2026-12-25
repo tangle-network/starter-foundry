@@ -1,6 +1,6 @@
 // Rubric runner — composes a multi-dimensional `JudgeRubric` from a config
 // object, fans the judge across dimensions, and emits per-dimension scores
-// in the `JudgeScore` shape consumed by ScenarioResult.
+// in the `DimensionJudgeScore` shape consumed by ScenarioResult.
 //
 // Calibration: every rubric ships with an optional `goldens` set. When
 // present, `runRubric` will compute κ + Pearson + MAE via `calibrateJudge`
@@ -20,10 +20,10 @@ import {
   type JudgeFn,
   type JudgeInput,
   type JudgeRubric,
-  type JudgeScore,
-  type LlmJudgeDimension,
+  type DimensionJudgeScore,
   type RubricDimension,
 } from '@tangle-network/agent-eval'
+import type { LlmJudgeDimension } from '@tangle-network/agent-eval/campaign'
 
 export interface RubricSpec {
   name: string
@@ -105,12 +105,12 @@ function renderTranscript(input: JudgeInput): string {
 // Build a single JudgeFn over the published `llmJudge` JudgeConfig. The rubric
 // is rendered into `llmJudge`'s dimension specs; `llmJudge.score()` returns the
 // canonical `{ dimensions, composite, notes }` object on the [0,1] scale, which
-// we fan back out into the per-dimension `JudgeScore[]` rows the runner +
+// we fan back out into the per-dimension `DimensionJudgeScore[]` rows the runner +
 // regression suite consume. Scale is `unit` — the rubric scores on [0,1].
 export function buildRubricJudge(spec: RubricSpec): JudgeFn {
   const rubric = buildRubric(spec)
   const dimensions = rubricDimensions(rubric)
-  return async (tc, input): Promise<JudgeScore[]> => {
+  return async (tc, input): Promise<DimensionJudgeScore[]> => {
     const judge = llmJudge<string>(rubric.name, renderRubricSystemPrompt(rubric), {
       chat: tc,
       dimensions,
@@ -156,7 +156,7 @@ export async function runRubric(
   spec: RubricSpec,
   input: JudgeInput,
   chat: ChatClient,
-): Promise<JudgeScore[]> {
+): Promise<DimensionJudgeScore[]> {
   const judge = buildRubricJudge(spec)
   return judge(chat, input)
 }

@@ -70,7 +70,7 @@ test('check-bare-alias fails when a record has a bare alias', () => {
       path,
       [
         fixtureRecord('claude-sonnet-4-6@claude-sonnet-4-5-20250929', 'search', '1'),
-        fixtureRecord('claude-sonnet-4-6', 'search', '2'),
+        fixtureRecord('claude-sonnet-4-5', 'search', '2'),
       ].join('\n') + '\n',
     )
     const r = runScript(path)

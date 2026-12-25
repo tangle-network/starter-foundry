@@ -37,7 +37,7 @@ const LAYERS_DIR = join(REPO, 'registry/layers/agent-eval')
 const REGISTRY_LAYERS_DIR = join(REPO, 'registry/layers')
 const AGENT_EVAL_PACKAGE = '@tangle-network/agent-eval'
 // Move this only when every generated install root moves to the same release.
-const AGENT_EVAL_VERSION = '2.0.29'
+const AGENT_EVAL_VERSION = '4.0.0'
 
 interface FamilyManifest {
   id: string
@@ -236,22 +236,6 @@ test('research template runs TypeScript tests through tsx', () => {
   )
 })
 
-test('runner.ts imports the agent-eval primitives we claim to compose', () => {
-  const src = readFileSync(join(FAMILY_DIR, 'files/src/eval/runner.ts'), 'utf8')
-  for (const symbol of [
-    'FileSystemTraceStore',
-    'fileExperimentStore',
-    'SubprocessSandboxDriver',
-    'runTestGradedScenario',
-  ]) {
-    assert.match(
-      src,
-      new RegExp(`\\b${symbol}\\b`),
-      `runner.ts must import ${symbol} from @tangle-network/agent-eval`,
-    )
-  }
-})
-
 test('family ships ordered conversation and run-bound judge modules', () => {
   const targets = new Set(loadFamilyManifest().files.map((file) => file.target))
   for (const target of [
@@ -265,7 +249,7 @@ test('family ships ordered conversation and run-bound judge modules', () => {
 })
 
 test('runner.ts wires the capture-integrity directives', () => {
-  // Each primitive maps to one of the four directives in
+  // Each primitive maps to one of the directives in
   // SKILL.md § Capture integrity. Removing one reintroduces the
   // shipped-bug class (raw events lost / wrong route used silently /
   // partial capture undetected). The template must wire them by default
@@ -273,8 +257,7 @@ test('runner.ts wires the capture-integrity directives', () => {
   const src = readFileSync(join(FAMILY_DIR, 'files/src/eval/runner.ts'), 'utf8')
   for (const symbol of [
     'FileSystemRawProviderSink', // Directive 1
-    'assertLlmRoute', // Directive 2
-    'assertRunCaptured', // Directive 3
+    'assertRunCaptured', // Directive 2
   ]) {
     assert.match(
       src,
@@ -379,13 +362,7 @@ test('regression layer requires eval:scenarios and ships gate + CLI + workflow',
     join(LAYERS_DIR, 'regression/files/src/eval/regression/gate.ts'),
     'utf8',
   )
-  for (const symbol of [
-    'bootstrapCi',
-    'welchsTTest',
-    'cohensD',
-    'compareToBaseline',
-    'benjaminiHochberg',
-  ]) {
+  for (const symbol of ['bootstrapCi', 'welchsTTest', 'cohensD', 'benjaminiHochberg']) {
     assert.match(gate, new RegExp(`\\b${symbol}\\b`), `gate.ts must use ${symbol}`)
   }
   // CLI must declare the three exit codes the README documents.

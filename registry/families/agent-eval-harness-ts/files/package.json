@@ -11,7 +11,7 @@
     "build": "tsc"
   },
   "dependencies": {
-    "@tangle-network/agent-eval": "2.0.29"
+    "@tangle-network/agent-eval": "4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.0",

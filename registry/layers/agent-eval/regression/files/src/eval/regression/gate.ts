@@ -9,7 +9,8 @@
 //      (returns INCONCLUSIVE rather than fake-confident).
 //   2. `welchsTTest` and `cohensD` when the caller passes raw per-scenario
 //      sample arrays via `withSamples`.
-//   3. `compareToBaseline` for a wholesale per-metric verdict shape.
+//   3. A per-flow verdict from both, when each side has at least two samples.
+//      With one value per side, any drop beyond a small epsilon counts.
 //   4. `benjaminiHochberg` over the p-values to control FDR across flows.
 //
 // Final verdict is the worst of all flows:
@@ -21,11 +22,8 @@ import {
   bootstrapCi,
   welchsTTest,
   cohensD,
-  compareToBaseline,
   benjaminiHochberg,
   type BootstrapResult,
-  type MetricSamples,
-  type MetricVerdict,
 } from '@tangle-network/agent-eval'
 import type { Scorecard, ScorecardFlow } from '../scorecard.js'
 
@@ -41,14 +39,25 @@ export interface GateOptions {
   alpha?: number
   /** False-discovery-rate target for Benjamini–Hochberg. Default 0.1. */
   fdr?: number
-  /** Effect size threshold for compareToBaseline. Default 0.5 (medium). */
+  /** Effect size a change must reach. Default 0.5 (medium). */
   effectThreshold?: number
-  /** Stability threshold for compareToBaseline. Default 0.30. */
+  /** Spread (IQR / mean) above which a flow is too noisy to judge. Default 0.30. */
   unstableCvThreshold?: number
   /** Optional raw samples per metric for higher-rigor gating. */
   withSamples?: Map<string, { baseline: number[]; candidate: number[] }>
   /** Optional dimension filter — when set, only these flows gate the build. */
   onlyFlows?: ReadonlySet<string>
+}
+
+export interface MetricVerdict {
+  baselineMean: number
+  candidateMean: number
+  delta: number
+  /** Null when both samples are constant. */
+  cohensD: number | null
+  /** NaN when both samples are constant. */
+  welchP: number
+  verdict: 'improved' | 'regressed' | 'stable' | 'unstable'
 }
 
 export interface PerFlowVerdict {
@@ -85,6 +94,47 @@ function flowsByName(s: Scorecard): Map<string, ScorecardFlow> {
   return m
 }
 
+function interquartileRange(xs: number[]): number {
+  const sorted = [...xs].sort((a, b) => a - b)
+  const at = (q: number): number => {
+    const i = q * (sorted.length - 1)
+    const low = sorted[Math.floor(i)]!
+    return low + (sorted[Math.ceil(i)]! - low) * (i - Math.floor(i))
+  }
+  return at(0.75) - at(0.25)
+}
+
+function compareSamples(
+  baseline: number[],
+  candidate: number[],
+  opts: {
+    higherIsBetter: boolean
+    alpha: number
+    effectThreshold: number
+    unstableCvThreshold: number
+  },
+): MetricVerdict {
+  const test = welchsTTest(baseline, candidate)
+  const noisy = (xs: number[], mean: number): boolean =>
+    interquartileRange(xs) / Math.max(Math.abs(mean), 1e-9) > opts.unstableCvThreshold
+  let verdict: MetricVerdict['verdict'] = 'stable'
+  if (noisy(baseline, test.meanA) || noisy(candidate, test.meanB)) verdict = 'unstable'
+  else if (
+    test.status === 'ok' &&
+    test.p < opts.alpha &&
+    Math.abs(test.cohensD) >= opts.effectThreshold
+  )
+    verdict = test.delta > 0 === opts.higherIsBetter ? 'improved' : 'regressed'
+  return {
+    baselineMean: test.meanA,
+    candidateMean: test.meanB,
+    delta: test.delta,
+    cohensD: test.cohensD,
+    welchP: test.p,
+    verdict,
+  }
+}
+
 export function gate(baseline: Scorecard, head: Scorecard, opts: GateOptions = {}): GateReport {
   const alpha = opts.alpha ?? 0.05
   const fdr = opts.fdr ?? 0.1
@@ -97,35 +147,30 @@ export function gate(baseline: Scorecard, head: Scorecard, opts: GateOptions = {
     ? Array.from(allNames).filter((n) => opts.onlyFlows!.has(n))
     : Array.from(allNames)
 
-  // Build MetricSamples for compareToBaseline. When the caller provides
-  // raw per-scenario samples, use them; otherwise treat the scorecard
-  // values as single-sample arrays (limited rigor, but honest verdicts).
-  const metricSamples: MetricSamples[] = []
-  for (const name of filteredNames) {
-    const b = baselineFlows.get(name)
-    const h = headFlows.get(name)
-    if (!b || !h || b.value === null || h.value === null) continue
-    const samples = opts.withSamples?.get(name)
-    metricSamples.push({
-      metric: name,
-      higherIsBetter: (b.direction ?? 'higher-better') === 'higher-better',
-      baseline: samples?.baseline ?? [b.value],
-      candidate: samples?.candidate ?? [h.value],
-    })
-  }
-  const baselineReport = compareToBaseline(metricSamples, {
-    alpha,
-    effectThreshold,
-    unstableCvThreshold,
-  })
+  // A verdict needs at least two samples per side. A scorecard alone has one
+  // value per flow, and those flows use the plain delta below.
   const verdictByMetric = new Map<string, MetricVerdict>()
-  for (const m of baselineReport.metrics) verdictByMetric.set(m.metric, m)
+  for (const name of filteredNames) {
+    const samples = opts.withSamples?.get(name)
+    const b = baselineFlows.get(name)
+    if (!samples || !b || samples.baseline.length < 2 || samples.candidate.length < 2) continue
+    verdictByMetric.set(
+      name,
+      compareSamples(samples.baseline, samples.candidate, {
+        higherIsBetter: (b.direction ?? 'higher-better') === 'higher-better',
+        alpha,
+        effectThreshold,
+        unstableCvThreshold,
+      }),
+    )
+  }
 
   // BH-correct the per-flow p-values.
   const orderedNames: string[] = []
   const orderedP: number[] = []
-  for (const m of baselineReport.metrics) {
-    orderedNames.push(m.metric)
+  for (const [name, m] of verdictByMetric) {
+    if (Number.isNaN(m.welchP)) continue
+    orderedNames.push(name)
     orderedP.push(m.welchP)
   }
   const bh =
@@ -202,7 +247,7 @@ export function gate(baseline: Scorecard, head: Scorecard, opts: GateOptions = {
     if (metricVerdict) {
       verdict = metricVerdict.verdict
     } else {
-      // Fallback when compareToBaseline didn't yield a verdict (single sample).
+      // One value per side.
       const delta = headValue - baselineValue
       if (Math.abs(delta) < STABILITY_EPSILON) verdict = 'stable'
       else {

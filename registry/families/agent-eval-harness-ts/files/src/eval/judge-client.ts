@@ -1,5 +1,4 @@
 import {
-  callLlm,
   createChatClient,
   TraceEmitter,
   type ChatClient,
@@ -36,10 +35,12 @@ export function createJudgeClient(options: JudgeClientOptions): ChatClient {
   }
 
   const emitter = new TraceEmitter(options.traceStore, { runId: options.runId })
+  const { rawSink } = options
   const maximumAttempts = options.maximumAttempts ?? 3
   return createChatClient({
     transport: 'custom',
     maximumAttempts,
+    appliesReasoningEffort: true,
     chat: async (request, callOptions): Promise<ChatResponse> => {
       if (!request.model) throw new Error('judge chat request requires an explicit model')
       const messages = request.messages.map((message) => ({
@@ -49,20 +50,19 @@ export function createJudgeClient(options: JudgeClientOptions): ChatClient {
       }))
       const span = await emitter.llm({ name: 'judge.chat', model: request.model, messages })
       try {
-        const result = await callLlm(
-          { ...request, model: request.model },
-          {
-            baseUrl: normalizeBaseUrl(options.baseUrl),
-            apiKey: options.apiKey,
-            provider: options.provider,
-            maximumAttempts,
-            fetch: options.fetch,
-            signal: callOptions?.signal,
-            idempotencyKey: callOptions?.idempotencyKey,
-            rawSink: options.rawSink,
-            traceContext: { runId: options.runId, spanId: span.span.spanId },
+        const result = await createChatClient({
+          transport: 'openai-compatible',
+          baseUrl: normalizeBaseUrl(options.baseUrl),
+          apiKey: options.apiKey,
+          provider: options.provider,
+          maximumAttempts,
+          fetch: options.fetch,
+          // Mark each raw request and response with the span it belongs to.
+          rawSink: rawSink && {
+            record: (event) =>
+              rawSink.record({ ...event, runId: options.runId, spanId: span.span.spanId }),
           },
-        )
+        }).chat(request, callOptions)
         await span.end({
           output: result.content,
           inputTokens: result.usage.promptTokens,

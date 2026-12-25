@@ -114,7 +114,7 @@ test('promotes the exact 100-pair binary improvement from 50% to 75%', () => {
   assert.equal(decision.evidence.comparison, 'binary')
   assert.equal(decision.evidence.productiveRuns, 100)
   assert.equal(decision.evidence.medianPairedDelta, 0)
-  assert.deepEqual(decision.evidence.pairedCI, { low: 0, high: 0 })
+  assert.ok(decision.evidence.pairedCI !== null && decision.evidence.pairedCI.low > 0)
   assert.equal(decision.evidence.binaryRiskDifference?.riskDifference, 0.25)
   assert.ok((decision.evidence.binaryRiskDifference?.lower ?? 0) > 0)
   assert.equal(decision.evidence.binaryMcNemar?.b, 25)
@@ -129,7 +129,8 @@ test('pairs by scenarioId and seed rather than input position or seed alone', ()
     for (const seed of [0, 1]) {
       const scenarioId = `seeded-case-${scenario}`
       const baselineScore = seed === 0 ? 0.1 : 0.7
-      const candidateScore = baselineScore + 0.2
+      // Vary the gain: equal gains on every pair carry no interval to judge.
+      const candidateScore = baselineScore + (scenario % 2 === 0 ? 0.15 : 0.25)
       baseline.push(
         makeRun('baseline', scenarioId, 'search', baselineScore, seed),
         makeRun('baseline', scenarioId, 'holdout', baselineScore, seed),

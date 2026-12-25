@@ -65,7 +65,6 @@
     "release": "node dist/cli.js release",
     "sync:warm-list": "tsx scripts/sync-warm-list.ts",
     "sync:warm-list:write": "tsx scripts/sync-warm-list.ts --write",
-    "audit:visual": "tsx scripts/visual-audit.ts",
     "validate:registry": "tsx scripts/validate-registry.ts",
     "deploy-agent": "tsx scripts/deploy-agent-bundle.ts",
     "new:family": "tsx scripts/new-family.ts",

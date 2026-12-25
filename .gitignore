@@ -31,7 +31,6 @@ package-lock.json
 .evolve/capability-proposals/*/promoted.json
 .evolve/coverage-baseline.json
 .evolve/coverage-baseline-*.json
-.evolve/visual-audit-baseline.json
 
 # Keep as committed evidence:
 #   .evolve/multi-pursue/config.json

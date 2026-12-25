@@ -13,7 +13,7 @@
 //     with paired-evidence verdicts. Capture integrity is wired by
 //     construction:
 //
-//       - `assertLlmRoute` runs once at preflight.
+//       - `ctx.chat` records an LLM span and its raw events for every call.
 //       - A per-run `FileSystemRawProviderSink` captures every provider
 //         HTTP envelope.
 //       - `assertRunCaptured` fires after every `endRun`; the campaign's
@@ -21,12 +21,6 @@
 //         failed or admit it with a flag.
 //       - Each run is built atop a `TraceEmitter` whose `onRunComplete`
 //         hooks fire the trace analyst declaratively.
-//
-// The four directives from `SKILL.md § Capture integrity` are part of
-// the campaign's contract — the caller doesn't wire them, and skipping
-// one isn't possible without rewriting the function.
-//
-// Reference wiring lives in `@tangle-network/agent-eval/src/eval-campaign.ts`.
 
 import { join } from 'node:path'
 import {
@@ -37,12 +31,13 @@ import {
   type CampaignVariant,
   type EvalCampaignOptions,
   type EvalCampaignResult,
-  type LlmClientOptions,
+  type TraceStore,
 } from '@tangle-network/agent-eval'
 import {
   FileSystemRawProviderSink,
   type RawProviderSink,
 } from '@tangle-network/agent-eval/traces'
+import { createJudgeClient } from './judge-client.js'
 
 export interface CampaignOptions<V> {
   /** Stable campaign id — folded into the campaign fingerprint. */
@@ -55,17 +50,13 @@ export interface CampaignOptions<V> {
   commitSha: string
   /**
    * The per-run runner. Receives a fully-wired context (TraceEmitter, store,
-   * RawProviderSink, llmOpts) and returns a `CampaignRunOutcome`. The
+   * RawProviderSink, chat) and returns a `CampaignRunOutcome`. The
    * runner MUST call `ctx.emitter.startRun` before any work and
    * `ctx.emitter.endRun` / `ctx.emitter.abortRun` before returning.
    */
   runner: (ctx: CampaignRunContext<V>) => Promise<CampaignRunOutcome>
-  /**
-   * LLM client config — `assertLlmRoute` runs against this at preflight.
-   * Must include `baseUrl` + `apiKey` for the route guard to pass with
-   * default `routeRequirements`.
-   */
-  llmOpts: LlmClientOptions
+  /** Endpoint and key behind `ctx.chat`. */
+  llm: { baseUrl: string; apiKey: string; provider?: string }
   /**
    * Filesystem root for traces + raw events. Defaults to
    * `./.evolve/agent-eval/campaigns/<campaignId>/`.
@@ -86,7 +77,7 @@ export interface CampaignOptions<V> {
  *
  * Capture-integrity directives are wired by construction:
  *   1. `RawProviderSink` per run (via the campaign's default `rawSinkFactory`).
- *   2. `assertLlmRoute` at preflight.
+ *   2. `ctx.chat` records an LLM span and its raw events for every call.
  *   3. `assertRunCaptured` after every `endRun` (policy: `'mark_failed'`).
  *   4. `onRunComplete` hooks fire on every run (caller supplies the analyst).
  *
@@ -106,15 +97,21 @@ export async function runCampaign<V>(
   // shift between minor versions.
   const { FileSystemTraceStore } = await import('@tangle-network/agent-eval')
 
+  const stores = new Map<string, TraceStore>()
   const fullOpts: EvalCampaignOptions<V> = {
     campaignId: opts.campaignId,
     variants: opts.variants,
     scenarios: opts.scenarios,
     commitSha: opts.commitSha,
     runner: opts.runner,
-    llmOpts: opts.llmOpts,
-    storeFactory: ({ runId }) =>
-      new FileSystemTraceStore({ dir: join(tracesDir, runId) }),
+    executionRef: opts.llm.baseUrl,
+    storeFactory: ({ runId }) => {
+      const store = new FileSystemTraceStore({ dir: join(tracesDir, runId) })
+      stores.set(runId, store)
+      return store
+    },
+    chatFactory: ({ rawSink, runId }) =>
+      createJudgeClient({ ...opts.llm, rawSink, runId, traceStore: stores.get(runId)! }),
     rawSinkFactory: ({ runId }): RawProviderSink =>
       new FileSystemRawProviderSink({ dir: join(workDir, 'raw-events', runId) }),
     workDir,

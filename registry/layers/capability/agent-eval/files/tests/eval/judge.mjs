@@ -17,7 +17,11 @@
 //
 // import { createChatClient, llmJudge } from '@tangle-network/agent-eval'
 //
-// const chat = createChatClient({ transport: 'router', apiKey: process.env.TANGLE_API_KEY })
+// const chat = createChatClient({
+//   transport: 'openai-compatible',
+//   baseUrl: 'https://router.tangle.tools/v1',
+//   apiKey: process.env.TANGLE_API_KEY,
+// })
 //
 // export const scaffoldJudge = llmJudge(
 //   'scaffold-agent-quality',
@@ -37,8 +41,8 @@
 //   },
 // )
 //
-// Then, in run-eval.mjs, after each runTestGradedScenario call, pass the
-// scenario transcript through `scaffoldJudge.score({ artifact, scenario, signal })`
+// Then, in run-eval.mjs, after each scenario, pass its
+// transcript through `scaffoldJudge.score({ artifact, scenario, signal })`
 // and merge `verdict.composite` (already [0,1]) into the scorecard.
 // --------------------------------------------------------------------------
 

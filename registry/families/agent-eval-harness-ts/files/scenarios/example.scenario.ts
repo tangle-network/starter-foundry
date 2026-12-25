@@ -3,7 +3,7 @@
 // A scenario is a typed assertion against the agent under test. The runner
 // loads every `*.scenario.ts` in this directory and grades each one.
 
-import type { Scenario } from '@tangle-network/agent-eval'
+import type { Scenario } from '../src/eval/scenario-types.js'
 
 const scenario: Scenario = {
   id: 'example/health-and-greet',

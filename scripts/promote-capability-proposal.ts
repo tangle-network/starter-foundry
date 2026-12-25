@@ -34,13 +34,8 @@ import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import {
-  InMemoryTraceStore,
-  SandboxHarness,
-  SubprocessSandboxDriver,
-  TraceEmitter,
-  RunCritic,
-} from '@tangle-network/agent-eval'
+import { InMemoryTraceStore } from '@tangle-network/agent-eval'
+import { BuilderSession } from '@tangle-network/agent-eval/builder-eval'
 import { HARNESS_CONFIGS } from '../dist/eval/scaffold-bridge.js'
 import {
   checkDeclaredDepUsed,
@@ -247,49 +242,33 @@ async function promoteOne(id) {
   let buildReport = null
   try {
     const family = loadJson(join(draftDir, 'manifest.json')) || manifest
-    // Same Gen-8b cwd-on-harness fix as promote-family-proposal: SubprocessSandboxDriver
-    // exec reads cwd from harness config per-call, NOT from the constructor.
+    // cwd must be set here, or the command runs in starter-foundry itself.
     const harnessConfig = { ...harnessConfigForFamily(family), cwd: composedOutDir }
-    const store = new InMemoryTraceStore()
-    const driver = new SubprocessSandboxDriver()
-    const harness = new SandboxHarness(driver)
-    const emitter = new TraceEmitter(store)
-    const run = await emitter.startRun({ projectId: `promote-cap:${id}`, layer: 'app-build' })
-    const harnessResult = await harness.run(harnessConfig, emitter)
-    await emitter.endRun({
-      pass: harnessResult.passed,
-      score: harnessResult.score,
-    })
-    const shipResult = { result: harnessResult }
-    const critic = new RunCritic()
-    const critScore = await critic.score(store, run.runId)
+    const session = new BuilderSession(new InMemoryTraceStore(), { projectId: `promote-cap:${id}` })
+    await session.startChat()
+    const { result: harnessResult } = await session.ship({ harness: harnessConfig })
     buildReport = {
       kind: 'scaffold-only' as const,
       buildScore: harnessResult.score,
       complete: harnessResult.passed,
-      runScore: critScore,
     }
-    if (!shipResult.result?.passed) {
+    if (!harnessResult.passed) {
       writeFileSync(
         join(draftDir, 'validation-errors.json'),
         JSON.stringify(
           {
             gate: 'build',
             buildReport,
-            stdout: shipResult.result?.test?.stdout?.slice(-2000) ?? '',
-            stderr: shipResult.result?.test?.stderr?.slice(-2000) ?? '',
+            stdout: harnessResult.test?.stdout?.slice(-2000) ?? '',
+            stderr: harnessResult.test?.stderr?.slice(-2000) ?? '',
           },
           null,
           2,
         ),
       )
-      return fail(
-        id,
-        'compose-pass',
-        `build failed: score=${(shipResult.result?.score ?? 0).toFixed(2)}`,
-      )
+      return fail(id, 'compose-pass', `build failed: score=${harnessResult.score.toFixed(2)}`)
     }
-    console.log(`  ✓ ${id} build-pass (score=${shipResult.result.score.toFixed(2)})`)
+    console.log(`  ✓ ${id} build-pass (score=${harnessResult.score.toFixed(2)})`)
 
     // ── Gen 9 dogfood gates (declared-dep-used / scaffold-runs / eval-scores).
     // These run AFTER build-pass on the composed scaffold, before we

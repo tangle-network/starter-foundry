@@ -36,7 +36,6 @@
     "appName": "my-eval-harness",
     "scorecardDir": ".evolve",
     "tracesDir": ".evolve/agent-eval/traces",
-    "experimentsDir": ".evolve/agent-eval/experiments",
     "rawEventsDir": ".evolve/agent-eval/raw-events",
     "publicVars": [
       "EVAL_TARGET_BASE_URL",

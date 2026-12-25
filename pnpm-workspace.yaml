@@ -6,7 +6,7 @@ minimumReleaseAgeExclude:
   # First-party releases are consumed by this fleet as they are cut; the
   # agent-eval entry records the cohort the generated templates pin.
   - '@tangle-network/*'
-  - '@tangle-network/agent-eval@2.0.29'
+  - '@tangle-network/agent-eval@4.0.0'
   - cross-spawn@7.1.2
 overrides:
   hono: '4.13.16'

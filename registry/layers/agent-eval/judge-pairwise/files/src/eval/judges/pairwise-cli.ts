@@ -77,7 +77,7 @@ const renderMarkdown = (r: PairwiseReport): string => {
   lines.push('')
   lines.push('## Per-scenario verdicts')
   for (const s of r.perScenario) {
-    lines.push(`- ${s.scenarioId}: **${s.verdict}** (A=${s.meanA.toFixed(3)}, B=${s.meanB.toFixed(3)}, Δ=${s.positionDelta.toFixed(3)})`)
+    lines.push(`- ${s.scenarioId}: **${s.verdict}** (A=${s.meanA.toFixed(3)}, B=${s.meanB.toFixed(3)}, Δ=${s.positionDelta.a.toFixed(3)}/${s.positionDelta.b.toFixed(3)})`)
   }
   return lines.join('\n')
 }

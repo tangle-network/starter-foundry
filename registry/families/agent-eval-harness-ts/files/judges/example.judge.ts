@@ -3,7 +3,7 @@
 // `llmJudge` from agent-eval builds a campaign `JudgeConfig` whose `score()`
 // makes one LLM call and returns the canonical `{ dimensions, composite, notes }`
 // verdict on the [0,1] scale. The runner loads each `.judge.ts` as a `JudgeFn`,
-// so this file adapts the JudgeConfig back into the per-dimension `JudgeScore[]`
+// so this file adapts the JudgeConfig back into the per-dimension `DimensionJudgeScore[]`
 // rows the runner aggregates. Transport is the `ChatClient` the runner threads
 // in — `llmJudge` stays decoupled from router-vs-sandbox-vs-cli-bridge.
 //
@@ -12,7 +12,7 @@
 import {
   llmJudge,
   type JudgeFn,
-  type JudgeScore,
+  type DimensionJudgeScore,
 } from '@tangle-network/agent-eval'
 
 export const dimensions = ['basic-coherence'] as const
@@ -27,7 +27,7 @@ const DIMENSIONS = [
   },
 ]
 
-const judge: JudgeFn = async (tc, input): Promise<JudgeScore[]> => {
+const judge: JudgeFn = async (tc, input): Promise<DimensionJudgeScore[]> => {
   const config = llmJudge<string>('example-coherence', 'You are a strict evaluator. Be terse.', {
     chat: tc,
     dimensions: DIMENSIONS,
@@ -45,7 +45,7 @@ const judge: JudgeFn = async (tc, input): Promise<JudgeScore[]> => {
     scenario: input.scenario as unknown as Parameters<typeof config.score>[0]['scenario'],
     signal: new AbortController().signal,
   })
-  return DIMENSIONS.map<JudgeScore>((d) => ({
+  return DIMENSIONS.map<DimensionJudgeScore>((d) => ({
     judgeName: 'example-coherence',
     dimension: d.key,
     score: verdict.dimensions[d.key],

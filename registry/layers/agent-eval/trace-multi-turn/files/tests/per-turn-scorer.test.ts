@@ -77,6 +77,7 @@ function buildFiveTurnTrajectory(runId: string): {
     judgeVerdicts: 0,
     retrievals: 0,
     totalDurationMs: 5,
+    missingParents: [],
   }
   return { trajectory, stepsByTurn: turns }
 }
@@ -165,6 +166,7 @@ describe('per-turn-scorer: unmeasured turns are not silently failed', () => {
       judgeVerdicts: 0,
       retrievals: 0,
       totalDurationMs: 3,
+      missingParents: [],
     }
     const stepsByTurn = [[steps[0]!], [steps[1]!], [steps[2]!]]
     const report = await scorePerTurn({

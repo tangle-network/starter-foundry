@@ -66,10 +66,10 @@ or `scripts/deploy-agent-bundle.ts` is running.
 
 Drop one `*.scenario.ts` per scenario into
 `examples/recruiter-eval-workspace/eval/scenarios/`. Each file
-default-exports a `Scenario` from `@tangle-network/agent-eval`. Shape:
+default-exports a `Scenario`. Shape:
 
 ```ts
-import type { Scenario } from '@tangle-network/agent-eval'
+import type { Scenario } from '../src/eval/scenario-types.js'
 
 const scenario: Scenario = {
   id: 'recruiter/jd-drafting-happy',

@@ -16,7 +16,8 @@ comparison correction across flows, and emits a single verdict.
 
 ## Statistical machinery
 
-All primitives come from `@tangle-network/agent-eval`:
+The tests come from `@tangle-network/agent-eval`, and `gate.ts` combines
+them into a per-flow verdict {improved, regressed, stable, unstable}:
 
 - **`bootstrapCi(baseline, candidate)`** — non-parametric CI on the
   delta of means. 1000 resamples, 95% CI. Robust to skew.
@@ -24,8 +25,6 @@ All primitives come from `@tangle-network/agent-eval`:
   t-test. Yields p-value per flow.
 - **`cohensD(baseline, candidate)`** — standardized effect size.
   |d| < 0.2 negligible, 0.2–0.5 small, 0.5–0.8 medium, > 0.8 large.
-- **`compareToBaseline(samples, opts)`** — combines all three into a
-  per-metric verdict {improved, regressed, stable, unstable}.
 - **`benjaminiHochberg(pValues, fdr)`** — FDR correction across the
   per-flow p-values. Default FDR target 0.1 — i.e. expected false
   positive rate of 10%.
@@ -35,10 +34,10 @@ All primitives come from `@tangle-network/agent-eval`:
 Scorecards usually carry one aggregate value per flow, not raw samples.
 In that mode the gate:
 
-- Treats each flow's value as a one-sample array.
-- Skips bootstrap / Welch (need ≥6 samples combined to be honest).
-- Falls back to a delta-vs-`STABILITY_EPSILON` verdict.
-- Returns INCONCLUSIVE / PROMOTE / REVERT based on direction-sign.
+- Skips every statistical test; there is nothing to test on one value.
+- Calls a change smaller than `STABILITY_EPSILON` stable.
+- Calls a larger change improved or regressed by its direction, and any
+  regressed flow gives REVERT.
 
 This is honest about the rigor it can offer at single-sample resolution
 — better than fake-confident at small N.

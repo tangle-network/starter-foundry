@@ -1,13 +1,13 @@
 # Agent eval
 
-This scaffold ships with a reproducible eval built on [`@tangle-network/agent-eval`](https://www.npmjs.com/package/@tangle-network/agent-eval). Every scenario is a `TestGradedScenario`; the library spawns it via `SubprocessSandboxDriver`, captures it in `InMemoryTraceStore`, and scores it via the sandbox harness. You get structured `Run` records for free.
+This scaffold ships with a reproducible eval built on [`@tangle-network/agent-eval`](https://www.npmjs.com/package/@tangle-network/agent-eval). Every scenario is one HTTP call, and each one leaves a structured `Run` record.
 
 ## What's here
 
 ```
 tests/eval/
-  scenarios.json   ← edit first. Each entry becomes a TestGradedScenario.
-  run-eval.mjs     ← thin shell over agent-eval's runTestGradedScenario.
+  scenarios.json   ← edit first. Each entry is one HTTP call.
+  run-eval.mjs     ← makes the calls and records the runs.
   judge.mjs        ← optional LLM-judge hook (no-op by default — calibrate first).
 scripts/
   eval-baseline.mjs ← pin a baseline; re-runs regress against it.
@@ -27,7 +27,7 @@ node tests/eval/run-eval.mjs              # scorecard diffs vs baseline when --c
 
 ## Scenario shape
 
-Each entry in `scenarios.json` is one HTTP call. `run-eval.mjs` translates it into a shell assertion (`curl` + `jq`) and hands it to `runTestGradedScenario`. The library spawns, captures exit code + stderr, emits a `Run`, and returns `{ pass, score, failureClass }`.
+Each entry in `scenarios.json` is one HTTP call.
 
 ```json
 {
@@ -52,7 +52,7 @@ Supported assertions: `status`, `statusIn`, `requireJson`, `jsonShape` (per-fiel
 
 Relevant library primitives for the LLM layer:
 - `llmJudge(name, prompt, { chat, dimensions, scale, weights? })` — a campaign `JudgeConfig` whose `score()` makes one LLM call and returns `{ dimensions, composite, notes }` on `[0,1]`
-- `createChatClient(opts)` — the transport-agnostic LLM seam `llmJudge` consumes (`router` / `sandbox-sdk` / `mock`)
+- `createChatClient(opts)` — the model connection `llmJudge` uses (`openai-compatible` / `custom` / `sandbox-sdk` / `mock`)
 - `ensembleJudge(opts)` — multi-model panel when one judge is too noisy
 - `createIntentMatchJudge` — ready-made intent-match judge
 
@@ -62,7 +62,7 @@ Relevant library primitives for the LLM layer:
 
 ## Going beyond HTTP
 
-The current runner assumes an HTTP agent (`/health` + scenario endpoints). If your agent is stdio-based, websocket-only, or queue-backed: replace the `buildTestCommand` helper in `run-eval.mjs` with one that emits the right shell assertion (stdio pipe, wscat, redis-cli). Everything downstream stays: `runTestGradedScenario` doesn't care what transport you use, only that the shell command exits 0/non-zero.
+The current runner assumes an HTTP agent (`/health` + scenario endpoints). If your agent is stdio-based, websocket-only, or queue-backed: replace `checkHttp` in `run-eval.mjs`. It throws when a scenario fails, and nothing else depends on the transport.
 
 ## The store
 
@@ -70,7 +70,7 @@ The current runner assumes an HTTP agent (`/health` + scenario endpoints). If yo
 
 ```js
 import { FileSystemTraceStore } from '@tangle-network/agent-eval'
-const store = new FileSystemTraceStore({ root: '.evolve/eval/traces' })
+const store = new FileSystemTraceStore({ dir: '.evolve/eval/traces' })
 ```
 
 Every `Run` object the library emits (scenarioId, pass, score, failureClass, timing, exit codes, stderr) is then on disk, replayable, and consumable by the library's `scoreProject` / `BenchmarkRunner` / `ConvergenceTracker` / `formatBenchmarkReport` for richer reporting.

@@ -6,8 +6,8 @@ test.
 
 ## Shape
 
-A scenario is a `Scenario` from `@tangle-network/agent-eval`. The
-ergonomic re-export lives in `src/eval/scenario-types.ts`.
+A scenario is a `Scenario` from `src/eval/scenario-types.ts`
+(`ProductScenario` in `@tangle-network/agent-eval`).
 
 ```ts
 import type { Scenario } from '@/eval/scenario-types'

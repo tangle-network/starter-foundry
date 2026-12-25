@@ -24,7 +24,6 @@ import {
   PairwiseSteeringOptimizer,
   type SteeringOptimizationResult,
   type SteeringOptimizationRow,
-  type SteeringOptimizerConfig,
 } from '@tangle-network/agent-eval'
 import {
   analyzeRuns,
@@ -213,7 +212,7 @@ export async function runSweep(options: SweepOptions): Promise<SweepReport> {
  */
 export async function runSteeringLoop(
   rows: SteeringOptimizationRow[],
-  config?: SteeringOptimizerConfig,
+  config?: Parameters<PairwiseSteeringOptimizer['optimize']>[1],
 ): Promise<SteeringOptimizationResult> {
   return new PairwiseSteeringOptimizer().optimize(rows, config)
 }

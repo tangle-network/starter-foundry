@@ -6,16 +6,15 @@
 //   2. resolveComponents → components (family + layers)
 //   3. scaffold-bridge.prepareScaffoldForEval → composes to tempdir,
 //      emits snapshot, harness config, structural assertions
-//   4. agent-eval BuilderSession → ship() drives SandboxHarness, records
-//      build_score from harness result
-//   5. agent-eval runAssertions(snapshot) → structural pass rate
-//   6. optional: LLM judge (createLlmReviewer + recordMetaScore) for
+//   4. agent-eval BuilderSession.ship() runs install + build → build_score
+//   5. runAssertions(snapshot) → structural pass rate
+//   6. optional: LLM judge (createLlmReviewer) for
 //      meta_score — gated on TANGLE_API_KEY / ANTHROPIC_API_KEY
-//   7. scoreProject via agent-eval's three-layer-eval → kind='scaffold-only'
+//   7. one row per seed in three-layer-report.json, kind='scaffold-only'
 //
 // Output: .evolve/agent-eval/<YYYY-MM-DD>/
-//   - three-layer-report.json  (scoreAllProjects rollup)
-//   - traces.jsonl             (TraceEmitter raw)
+//   - three-layer-report.json  (one row per seed)
+//   - traces.jsonl             (compose, build and judge events)
 //   - structural-assertions.jsonl
 //   - cost-summary.json        (CostTracker)
 //
@@ -28,18 +27,15 @@
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  InMemoryTraceStore,
-  SandboxHarness,
-  SubprocessSandboxDriver,
-  TraceEmitter,
-  RunCritic,
-  runAssertions,
-  CostTracker,
-} from '@tangle-network/agent-eval'
+import { CostTracker, InMemoryTraceStore } from '@tangle-network/agent-eval'
+import { BuilderSession } from '@tangle-network/agent-eval/builder-eval'
 import { planPrompt } from '../dist/lib/prompt-planner.js'
 import { resolveComponents } from '../dist/lib/registry.js'
-import { prepareScaffoldForEval, invokeMetaJudge } from '../dist/eval/scaffold-bridge.js'
+import {
+  prepareScaffoldForEval,
+  invokeMetaJudge,
+  runAssertions,
+} from '../dist/eval/scaffold-bridge.js'
 import { isLLMAvailable } from '../dist/lib/llm.js'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -112,9 +108,9 @@ writeFileSync(tracesPath, '')
 writeFileSync(assertionsPath, '')
 
 // ── per-seed run ──────────────────────────────────────────────────
-const store = new InMemoryTraceStore()
 const costTracker = new CostTracker()
 const runReports = []
+const threeLayer = []
 
 if (!QUIET)
   console.log(
@@ -160,30 +156,30 @@ for (const seed of selected) {
       return
     }
 
-    // cwd is baked into prep.harness by prepareScaffoldForEval. Do NOT
-    // pass it to the driver constructor — SubprocessSandboxDriver.exec
-    // reads cwd from the per-call HarnessConfig, so a constructor arg
-    // is silently dropped.
-    const driver = new SubprocessSandboxDriver()
-    const harness = new SandboxHarness(driver)
-    const emitter = new TraceEmitter(store)
-    await emitter.startRun({ projectId, layer: 'app-build' })
-
-    // install + build, as configured per-family in the bridge.
-    let harnessResult
+    // install + build, as configured per-family in the bridge. cwd is
+    // baked into prep.harness by prepareScaffoldForEval.
+    let build
     try {
-      harnessResult = await harness.run(prep.harness, emitter)
+      const session = new BuilderSession(new InMemoryTraceStore(), { projectId })
+      await session.startChat()
+      build = await session.ship({ harness: prep.harness })
     } catch (err) {
       const msg = err?.message?.slice(0, 500) ?? String(err)
       appendFileSync(
         tracesPath,
         JSON.stringify({ seed: seed.id, phase: 'ship', pass: false, error: msg }) + '\n',
       )
-      await emitter.endRun({ pass: false, score: 0, notes: msg })
+      threeLayer.push({
+        projectId,
+        runId: null,
+        kind: 'scaffold-only',
+        buildScore: 0,
+        metaScore: null,
+        complete: false,
+      })
       prep.cleanup()
       return
     }
-    const shipResult = { result: harnessResult }
 
     // Structural correctness — runAssertions against snapshot files that
     // the manifest says should exist. Complements the build score: build
@@ -209,6 +205,7 @@ for (const seed of selected) {
     // the snapshot we grade includes anything install produced (e.g.
     // node_modules metadata is already excluded by the snapshot, but
     // install CAN produce lock files that the judge cares about).
+    let metaScore = null
     if (!NO_JUDGE && isLLMAvailable()) {
       try {
         const verdict = await invokeMetaJudge({
@@ -216,13 +213,7 @@ for (const seed of selected) {
           composedSpec: spec,
           snapshot: prep.snapshot,
         })
-        await emitter.recordJudge({
-          name: 'meta-judge',
-          status: 'ok',
-          endedAt: Date.now(),
-          score: verdict.overall,
-          notes: `verdict=${verdict.verdict}; issues=${verdict.issues.length}`,
-        } as any)
+        metaScore = verdict.overall
         // Record into CostTracker so cost-summary.json actually populates.
         // Uses agent-eval 0.7.2's recordVerdict helper — one call instead
         // of record + markOutcome. No-ops if verdict.usage is absent
@@ -257,10 +248,6 @@ for (const seed of selected) {
       }
     }
 
-    await emitter.endRun({
-      pass: shipResult.result?.passed ?? false,
-      score: shipResult.result?.score ?? 0,
-    })
     prep.cleanup()
 
     const dt = Date.now() - t0
@@ -269,35 +256,26 @@ for (const seed of selected) {
       projectId,
       wallMs: dt,
       structuralScore: structural.score,
-      buildScore: shipResult.result?.score ?? 0,
+      buildScore: build.result.score,
+    })
+    threeLayer.push({
+      projectId,
+      runId: build.runId,
+      kind: 'scaffold-only',
+      buildScore: build.result.score,
+      metaScore,
+      complete: build.result.passed,
     })
     if (!QUIET) {
-      const mark = shipResult.result?.passed ? '✓' : '✗'
+      const mark = build.result.passed ? '✓' : '✗'
       console.log(
-        `  ${mark} ${seed.id.padEnd(30)} build=${(shipResult.result?.score ?? 0).toFixed(2)} struct=${structural.score.toFixed(2)} (${(dt / 1000).toFixed(1)}s)`,
+        `  ${mark} ${seed.id.padEnd(30)} build=${build.result.score.toFixed(2)} struct=${structural.score.toFixed(2)} (${(dt / 1000).toFixed(1)}s)`,
       )
     }
   }
 }
 
-// aggregate + write report. RunCritic scores each app-build run; we then
-// fold per-seed runReports into a three-layer-style rollup. The 0.30.x
-// substrate retired the bundled scoreAllProjects rollup, so we compose
-// it locally from the trace store.
-const critic = new RunCritic()
-const allRuns = (await (store as any).listRuns?.({ layer: 'app-build' })) ?? []
-const threeLayer = []
-for (const r of allRuns) {
-  const score = await critic.score(store, r.runId)
-  threeLayer.push({
-    projectId: r.projectId,
-    runId: r.runId,
-    kind: 'scaffold-only',
-    buildScore: r.outcome?.score ?? score.success,
-    metaScore: score.finalGate,
-    complete: r.outcome?.pass === true,
-  })
-}
+// ── report ────────────────────────────────────────────────────────
 const reportPath = join(outDir, 'three-layer-report.json')
 const costSummaryPath = join(outDir, 'cost-summary.json')
 

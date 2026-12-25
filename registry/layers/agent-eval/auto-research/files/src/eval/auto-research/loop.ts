@@ -39,8 +39,9 @@ import {
   PairwiseSteeringOptimizer,
   type SteeringOptimizationRow,
   type SteeringOptimizationResult,
-  type SteeringOptimizerConfig,
 } from '@tangle-network/agent-eval'
+
+export type SteeringOptimizerConfig = Parameters<PairwiseSteeringOptimizer['optimize']>[1]
 import {
   runImprovementLoop,
   runOptimization,
@@ -144,4 +145,4 @@ export type PromotedImprovementResult<P = unknown> = RunImprovementLoopResult<P,
 export type AnalyzeOptimizationResultOptions = AnalyzeRunsOptions
 export type AnalyzeOptimizationResultReport = InsightReport
 
-export type { SteeringOptimizationRow, SteeringOptimizationResult, SteeringOptimizerConfig }
+export type { SteeringOptimizationRow, SteeringOptimizationResult }

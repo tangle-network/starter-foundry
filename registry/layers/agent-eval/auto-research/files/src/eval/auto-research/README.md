@@ -2,7 +2,7 @@
 
 Composable optimization layer over `@tangle-network/agent-eval`.
 
-Wraps `runOptimization`, `runImprovementLoop`, `PairwiseSteeringOptimizer`, `runProposeReview`, `paretoFrontier`, `paretoFrontierWithCrowding`, and `analyzeRuns` behind a small API for generated research projects.
+Wraps `runOptimization`, `runImprovementLoop`, `PairwiseSteeringOptimizer`, `runProposeReview`, `paretoFrontier`, and `analyzeRuns` behind a small API for generated research projects.
 
 ## Capabilities
 
